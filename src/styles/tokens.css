@@ -1,0 +1,151 @@
+:root {
+  /* Dynamic theme-driven tokens (updated at runtime by AppContext) */
+  --radius-card: 22px;
+  --radius-sm: 12px;
+  --radius-pill: 9999px;
+
+  --accent-h: 20;
+  --accent-s: 88%;
+  --accent-l: 54%;
+  --accent: hsl(var(--accent-h), var(--accent-s), var(--accent-l));
+  --accent-soft: hsla(var(--accent-h), var(--accent-s), var(--accent-l), 0.14);
+  --accent-strong: hsl(var(--accent-h), var(--accent-s), 44%);
+  --accent-2: #2a9d8f;
+  --accent-2-soft: rgba(42, 157, 143, 0.14);
+  --accent-3: #e99628;
+
+  /* Paper mode defaults */
+  --bg-canvas: #fbf8f3;
+  --bg-elevated: rgba(255, 255, 255, 0.92);
+  --bg-muted: rgba(244, 238, 229, 0.88);
+  --bg-subtle: rgba(235, 227, 214, 0.56);
+  --text-primary: #1d222b;
+  --text-secondary: #4e5664;
+  --text-muted: #7a8391;
+  --border-subtle: rgba(29, 34, 43, 0.09);
+  --border-strong: rgba(29, 34, 43, 0.17);
+  --shadow-card: 0 10px 30px -12px rgba(45, 38, 28, 0.12), 0 2px 6px rgba(45, 38, 28, 0.05);
+  --shadow-float: 0 22px 48px -14px rgba(34, 28, 20, 0.2), 0 4px 12px rgba(34, 28, 20, 0.08);
+
+  /* Typography */
+  --font-display: 'Zen Maru Gothic', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Zen Maru Gothic', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Liquid Glass runtime controls */
+  --glass-blur: 24px;
+  --glass-refraction: 58;
+  --glass-specular: 0.78;
+  --glass-tint-opacity: 0.38;
+  --glass-brightness: 1.04;
+  --glass-saturation: 185%;
+  --glass-surface: rgba(255, 255, 255, var(--glass-tint-opacity));
+  --glass-surface-strong: rgba(255, 255, 255, 0.62);
+  --glass-surface-subtle: rgba(255, 255, 255, 0.22);
+  --glass-rim: rgba(255, 255, 255, 0.72);
+  --glass-rim-dim: rgba(255, 255, 255, 0.28);
+
+  /* Density spacing */
+  --space-shell: 18px;
+  --space-card: 20px;
+  --space-gap: 16px;
+
+  /* Motion */
+  --ease-spring: cubic-bezier(0.22, 1.24, 0.36, 1);
+  --ease-smooth: cubic-bezier(0.25, 0.85, 0.35, 1);
+}
+
+/* Curated Palettes */
+[data-palette='tangerine-citrus'] {
+  --accent-h: 19;
+  --accent-s: 88%;
+  --accent-l: 54%;
+  --accent-2: #2a9d8f;
+  --accent-3: #e99628;
+  --bg-canvas: #fbf8f3;
+}
+
+[data-palette='matcha-cream'] {
+  --accent-h: 156;
+  --accent-s: 48%;
+  --accent-l: 36%;
+  --accent-2: #d97736;
+  --accent-3: #6c8f4e;
+  --bg-canvas: #f5f7f2;
+}
+
+[data-palette='cobalt-sketch'] {
+  --accent-h: 217;
+  --accent-s: 86%;
+  --accent-l: 52%;
+  --accent-2: #0ea5a0;
+  --accent-3: #f59e0b;
+  --bg-canvas: #f3f7fc;
+}
+
+[data-palette='sakura-ink'] {
+  --accent-h: 344;
+  --accent-s: 68%;
+  --accent-l: 56%;
+  --accent-2: #3b827d;
+  --accent-3: #d98245;
+  --bg-canvas: #fdf7f8;
+}
+
+[data-palette='midnight-amber'] {
+  --accent-h: 36;
+  --accent-s: 88%;
+  --accent-l: 54%;
+  --accent-2: #2cb6a8;
+  --accent-3: #5b9bd5;
+  --bg-canvas: #121c22;
+  --bg-elevated: rgba(24, 36, 44, 0.88);
+  --bg-muted: rgba(31, 46, 56, 0.84);
+  --bg-subtle: rgba(42, 60, 72, 0.56);
+  --text-primary: #f2f5f7;
+  --text-secondary: #bcc7d1;
+  --text-muted: #8b9aa8;
+  --border-subtle: rgba(255, 255, 255, 0.11);
+  --border-strong: rgba(255, 255, 255, 0.22);
+  --shadow-card: 0 14px 36px -12px rgba(4, 10, 16, 0.52), 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+/* Font Pairings */
+[data-font-pairing='maru'] {
+  --font-display: 'Zen Maru Gothic', 'Plus Jakarta Sans', sans-serif;
+  --font-body: 'Zen Maru Gothic', 'Plus Jakarta Sans', sans-serif;
+}
+
+[data-font-pairing='editorial'] {
+  --font-display: 'Shippori Mincho', 'Zen Maru Gothic', serif;
+  --font-body: 'Plus Jakarta Sans', 'Zen Maru Gothic', sans-serif;
+}
+
+[data-font-pairing='modern'] {
+  --font-display: 'Plus Jakarta Sans', 'Zen Maru Gothic', sans-serif;
+  --font-body: 'Plus Jakarta Sans', 'Zen Maru Gothic', sans-serif;
+}
+
+[data-font-pairing='mono-mix'] {
+  --font-display: 'Plus Jakarta Sans', 'Zen Maru Gothic', sans-serif;
+  --font-body: 'JetBrains Mono', 'Zen Maru Gothic', monospace;
+}
+
+/* Density Presets */
+[data-density='airy'] {
+  --space-shell: 24px;
+  --space-card: 24px;
+  --space-gap: 20px;
+}
+
+[data-density='balanced'] {
+  --space-shell: 18px;
+  --space-card: 18px;
+  --space-gap: 15px;
+}
+
+[data-density='compact'] {
+  --space-shell: 12px;
+  --space-card: 14px;
+  --space-gap: 11px;
+}

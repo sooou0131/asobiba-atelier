@@ -1,0 +1,46 @@
+{
+  "name": "asobiba-atelier",
+  "version": "1.0.0",
+  "private": true,
+  "description": "あそびばノート (Asobiba Atelier) — 遊び心のあるブログ・勉強記録カレンダー・3D/モーショングラフィック・Apple風リキッドグラス対応 Web/PWA/デスクトップアプリ",
+  "main": "dist-electron/main.js",
+  "homepage": "./",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173",
+    "typecheck": "tsc --noEmit",
+    "typecheck:electron": "tsc -p electron/tsconfig.json --noEmit",
+    "electron:compile": "tsc -p electron/tsconfig.json",
+    "electron:dev": "concurrently -k \"vite\" \"wait-on http://127.0.0.1:5173 && npm run electron:compile && electron .\"",
+    "desktop:pack": "npm run build && npm run electron:compile && electron-builder --dir",
+    "desktop:dist": "npm run build && npm run electron:compile && electron-builder",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "framer-motion": "^11.18.2",
+    "idb": "^8.0.4",
+    "lucide-react": "^1.91.0",
+    "three": "^0.175.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.3.0",
+    "@types/react": "^18.3.20",
+    "@types/react-dom": "^18.3.6",
+    "@types/three": "^0.175.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "concurrently": "^9.1.2",
+    "electron": "^35.2.0",
+    "electron-builder": "^26.0.12",
+    "fake-indexeddb": "^6.0.0",
+    "jsdom": "^26.1.0",
+    "typescript": "^5.8.2",
+    "vite": "^6.3.5",
+    "vite-plugin-pwa": "^1.0.0",
+    "vitest": "^3.1.4",
+    "wait-on": "^8.0.3"
+  }
+}

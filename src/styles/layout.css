@@ -1,0 +1,309 @@
+/* ==========================================================================
+   ASPECT-RATIO MORPHING SHELL LAYOUT
+   Supports ultrawide | desktop | square | portrait regimes
+   ========================================================================== */
+
+.app-root {
+  position: relative;
+  min-height: 100dvh;
+  width: 100%;
+  isolation: isolate;
+}
+
+.background-stage-wrapper {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: auto;
+  overflow: hidden;
+}
+
+.app-stage-shell {
+  position: relative;
+  z-index: 2;
+  min-height: 100dvh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-shell);
+  pointer-events: none;
+}
+
+/* Re-enable pointer events on interactive HUD & workspace panels so 3D canvas stays clickable in open margins! */
+.app-stage-shell > * {
+  pointer-events: auto;
+}
+
+.top-hud-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  margin-bottom: 14px;
+  z-index: 25;
+}
+
+.hud-brand-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px 6px 8px;
+  border-radius: 9999px;
+}
+
+.hud-brand-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  object-fit: cover;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
+}
+
+.hud-brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.hud-brand-title {
+  font-weight: 800;
+  font-size: 0.94rem;
+  letter-spacing: -0.02em;
+}
+
+.hud-brand-sub {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.hud-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-island-slot {
+  display: flex;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Main workspace frame adapting to regime */
+.shell-body {
+  display: flex;
+  flex: 1 1 auto;
+  gap: var(--space-gap);
+  align-items: stretch;
+  width: 100%;
+  max-width: 1580px;
+  margin: 0 auto;
+  pointer-events: none;
+}
+
+.morph-nav-dock,
+.workspace-viewport {
+  pointer-events: auto;
+}
+
+[data-regime='ultrawide'] .shell-body,
+[data-regime='desktop'] .shell-body {
+  flex-direction: row;
+  align-items: flex-start;
+}
+
+[data-regime='square'] .shell-body {
+  flex-direction: column;
+}
+
+[data-regime='portrait'] .shell-body {
+  flex-direction: column;
+  padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Morphing Nav Dock container */
+.morph-nav-dock {
+  position: sticky;
+  top: 16px;
+  z-index: 20;
+  flex-shrink: 0;
+}
+
+[data-regime='ultrawide'] .morph-nav-dock {
+  width: 224px;
+}
+
+[data-regime='desktop'] .morph-nav-dock {
+  width: 196px;
+}
+
+[data-regime='square'] .morph-nav-dock {
+  position: sticky;
+  top: 10px;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+[data-regime='portrait'] .morph-nav-dock {
+  position: fixed;
+  top: auto;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  left: 10px;
+  right: 10px;
+  display: flex;
+  justify-content: center;
+  z-index: 45;
+}
+
+.morph-nav-inner {
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+  border-radius: calc(var(--radius-card) + 4px);
+}
+
+[data-regime='ultrawide'] .morph-nav-inner,
+[data-regime='desktop'] .morph-nav-inner {
+  flex-direction: column;
+  width: 100%;
+}
+
+[data-regime='square'] .morph-nav-inner {
+  flex-direction: row;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 6px;
+}
+
+[data-regime='portrait'] .morph-nav-inner {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  width: 100%;
+  max-width: 480px;
+  border-radius: 9999px;
+  padding: 5px 6px;
+  box-sizing: border-box;
+}
+
+.morph-nav-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 9999px;
+  color: var(--text-secondary);
+  font-weight: 700;
+  font-size: 0.92rem;
+  transition: color 0.2s ease, transform 0.2s var(--ease-spring);
+  white-space: nowrap;
+}
+
+.morph-nav-btn:hover {
+  color: var(--text-primary);
+}
+
+.morph-nav-btn.active {
+  color: var(--text-primary);
+}
+
+[data-regime='portrait'] .morph-nav-btn {
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 4px;
+  font-size: 0.69rem;
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.morph-nav-pill-bg {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.14);
+  z-index: 0;
+}
+
+[data-liquid-glass='on'] .morph-nav-pill-bg {
+  background: var(--glass-surface-strong);
+  border: 1px solid var(--glass-rim);
+  box-shadow:
+    0 8px 22px -6px rgba(10, 18, 30, 0.2),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.85);
+}
+
+.morph-nav-content {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: inherit;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Main workspace view container */
+.workspace-viewport {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Fluid multi-column helpers reacting to aspect regime */
+.split-grid-2 {
+  display: grid;
+  gap: var(--space-gap);
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.95fr);
+  align-items: start;
+}
+
+[data-regime='square'] .split-grid-2,
+[data-regime='portrait'] .split-grid-2 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cards-masonry-grid {
+  display: grid;
+  gap: var(--space-gap);
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+}
+
+[data-regime='portrait'] .cards-masonry-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.studio-grid {
+  display: grid;
+  gap: var(--space-gap);
+  grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
+  align-items: start;
+}
+
+[data-regime='square'] .studio-grid,
+[data-regime='portrait'] .studio-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Portrait compact adjustments for Top HUD */
+[data-regime='portrait'] .top-hud-bar {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+[data-regime='portrait'] .hud-brand-sub {
+  display: none;
+}
+
+[data-regime='portrait'] .hud-island-slot {
+  order: 3;
+  flex: 1 0 100%;
+}
