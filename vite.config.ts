@@ -14,7 +14,7 @@ export default defineConfig({
         name: 'sooou`s vlog',
         short_name: 'sooou`s vlog',
         description:
-          'sooou`s vlog: 遊び心のあるブログ・勉強記録カレンダー・3D/モーショングラフィック・Apple風リキッドグラス対応のクリエイティブスタジオ。',
+          'sooou`s vlog: Twitter風タイムライン・写真一気見ギャラリー・カスタムアイコン・3D/モーショングラフィック・Apple風リキッドグラス対応のパーソナルブログ。',
         start_url: './',
         scope: './',
         display: 'standalone',
@@ -46,24 +46,24 @@ export default defineConfig({
         ],
         shortcuts: [
           {
-            name: '新しいブログを書く',
-            short_name: '書く',
-            description: 'Markdownエディタで記事を作成',
+            name: '新しいポストを書く',
+            short_name: '投稿',
+            description: 'タイムラインに新しい記事や写真を投稿',
             url: './?tab=blog&compose=1',
             icons: [{ src: './icons/icon-192.png', sizes: '192x192' }],
           },
           {
-            name: '勉強を記録する',
-            short_name: '勉強記録',
-            description: 'カレンダーとタイマーを開く',
-            url: './?tab=calendar&quick=study',
+            name: '見た目・3Dスタジオ',
+            short_name: 'スタジオ',
+            description: 'リキッドグラスと3D空間・アイコンを編集',
+            url: './?tab=studio',
             icons: [{ src: './icons/icon-192.png', sizes: '192x192' }],
           },
           {
-            name: '見た目・3Dスタジオ',
-            short_name: 'カスタマイズ',
-            description: 'リキッドグラスと3D空間を編集',
-            url: './?tab=studio',
+            name: 'Google同期・アプリ設定',
+            short_name: '同期',
+            description: 'クラウド同期とオフライン状態を確認',
+            url: './?tab=sync',
             icons: [{ src: './icons/icon-192.png', sizes: '192x192' }],
           },
         ],
@@ -109,7 +109,7 @@ export default defineConfig({
   ],
   build: {
     outDir: 'dist',
-    assetsInlineLimit: 120000,
+    assetsInlineLimit: 160000,
     rollupOptions: {
       output: {
         manualChunks: {

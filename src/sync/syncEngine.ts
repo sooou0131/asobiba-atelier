@@ -1,8 +1,6 @@
 import type {
+  AuthorProfile,
   BlogPost,
-  CalendarEvent,
-  StudyLog,
-  Subject,
   SyncConflict,
   SyncEntityType,
   SyncOutboxItem,
@@ -31,29 +29,18 @@ function summarizeEntity(type: SyncEntityType, entity: unknown): { label: string
   if (type === 'post') {
     const p = entity as BlogPost;
     return {
-      label: `記事: ${p.title}`,
+      label: `ポスト: ${p.title}`,
       summary: p.deletedAt
         ? '削除済み'
-        : `${p.status === 'published' ? '公開' : '下書き'} / ${p.bodyMarkdown.slice(0, 60)}...`,
+        : `${p.status === 'published' ? '公開' : '下書き'} / 画像${p.images?.length ?? 0}枚 / ${p.bodyMarkdown.slice(0, 60)}...`,
     };
   }
-  if (type === 'event') {
-    const e = entity as CalendarEvent;
+  if (type === 'profile') {
+    const pr = entity as AuthorProfile;
     return {
-      label: `予定: ${e.title}`,
-      summary: e.deletedAt ? '削除済み' : `${e.date} ${e.startTime}-${e.endTime}`,
+      label: `プロフィール・アイコン (${pr.displayName})`,
+      summary: `${pr.handle} / フレーム:${pr.avatarFrame}`,
     };
-  }
-  if (type === 'studyLog') {
-    const l = entity as StudyLog;
-    return {
-      label: `勉強記録 (${l.date})`,
-      summary: l.deletedAt ? '削除済み' : `${l.durationMinutes}分 / ${l.note || 'メモなし'}`,
-    };
-  }
-  if (type === 'subject') {
-    const s = entity as Subject;
-    return { label: `科目: ${s.name}`, summary: `目標 ${s.weeklyGoalMinutes}分/週` };
   }
   const t = entity as ThemeConfig;
   return {
@@ -128,7 +115,6 @@ function mergeList<T extends VersionedEntity>(
           localPayload: loc,
           remotePayload: rem,
         });
-        // Hold local temporarily until user resolves
         merged.push(loc);
       } else if (isDirtyLocally) {
         merged.push(loc);
@@ -159,19 +145,23 @@ export function mergeSnapshots(
         exportedAt: new Date().toISOString(),
       },
       conflicts: [],
-      pushedCount: Math.max(outbox.length, local.posts.length + local.events.length + local.studyLogs.length),
+      pushedCount: Math.max(outbox.length, local.posts.length),
       pulledCount: 0,
     };
   }
 
   const conflicts: SyncConflict[] = [];
 
-  const postsMerge = mergeList('post', local.posts, remote.posts ?? [], outbox, lastSyncedAt, conflicts);
-  const eventsMerge = mergeList('event', local.events, remote.events ?? [], outbox, lastSyncedAt, conflicts);
-  const logsMerge = mergeList('studyLog', local.studyLogs, remote.studyLogs ?? [], outbox, lastSyncedAt, conflicts);
-  const subjectsMerge = mergeList('subject', local.subjects, remote.subjects ?? [], outbox, lastSyncedAt, conflicts);
+  const postsMerge = mergeList(
+    'post',
+    local.posts,
+    remote.posts ?? [],
+    outbox,
+    lastSyncedAt,
+    conflicts
+  );
 
-  // Merge theme (latest timestamp or local if dirty)
+  // Merge theme
   const themeDirty = outbox.some((o) => o.entityType === 'theme');
   let mergedTheme = local.theme;
   let themePulled = 0;
@@ -203,22 +193,50 @@ export function mergeSnapshots(
     }
   }
 
+  // Merge author profile / avatar
+  const profileDirty = outbox.some((o) => o.entityType === 'profile');
+  let mergedProfile = local.profile;
+  let profilePulled = 0;
+  let profilePushed = 0;
+
+  if (remote.profile) {
+    if (profileDirty && lastSyncedAt && remote.profile.updatedAt > lastSyncedAt) {
+      if (stableComparableString(local.profile) !== stableComparableString(remote.profile)) {
+        const locMeta = summarizeEntity('profile', local.profile);
+        const remMeta = summarizeEntity('profile', remote.profile);
+        conflicts.push({
+          id: 'profile:author-profile',
+          entityType: 'profile',
+          entityId: 'author-profile',
+          label: locMeta.label,
+          localSummary: locMeta.summary,
+          remoteSummary: remMeta.summary,
+          localUpdatedAt: local.profile.updatedAt,
+          remoteUpdatedAt: remote.profile.updatedAt,
+          localPayload: local.profile,
+          remotePayload: remote.profile,
+        });
+      }
+    } else if (!profileDirty && remote.profile.updatedAt > local.profile.updatedAt) {
+      mergedProfile = remote.profile;
+      profilePulled = 1;
+    } else if (profileDirty) {
+      profilePushed = 1;
+    }
+  }
+
   return {
     merged: {
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       deviceId: local.deviceId,
       posts: postsMerge.items,
-      events: eventsMerge.items,
-      studyLogs: logsMerge.items,
-      subjects: subjectsMerge.items,
       theme: mergedTheme,
+      profile: mergedProfile,
     },
     conflicts,
-    pushedCount:
-      postsMerge.pushed + eventsMerge.pushed + logsMerge.pushed + subjectsMerge.pushed + themePushed,
-    pulledCount:
-      postsMerge.pulled + eventsMerge.pulled + logsMerge.pulled + subjectsMerge.pulled + themePulled,
+    pushedCount: postsMerge.pushed + themePushed + profilePushed,
+    pulledCount: postsMerge.pulled + themePulled + profilePulled,
   };
 }
 
@@ -230,9 +248,6 @@ export function applyConflictResolution(
   const next: SyncSnapshot = {
     ...snapshot,
     posts: [...snapshot.posts],
-    events: [...snapshot.events],
-    studyLogs: [...snapshot.studyLogs],
-    subjects: [...snapshot.subjects],
   };
 
   if (conflict.entityType === 'theme') {
@@ -242,32 +257,28 @@ export function applyConflictResolution(
     return next;
   }
 
-  const nowIso = new Date().toISOString();
-
-  const applyToCollection = <T extends VersionedEntity>(list: T[]): T[] => {
-    const filtered = list.filter((i) => i.id !== conflict.entityId);
-    if (choice === 'local') {
-      const localItem = { ...(conflict.localPayload as T), updatedAt: nowIso };
-      return [localItem, ...filtered];
-    }
+  if (conflict.entityType === 'profile') {
     if (choice === 'remote') {
-      const remoteItem = { ...(conflict.remotePayload as T), updatedAt: nowIso };
-      return [remoteItem, ...filtered];
+      next.profile = conflict.remotePayload as AuthorProfile;
     }
-    // keep-both
-    const localItem = { ...(conflict.localPayload as T), updatedAt: nowIso };
-    const forkedRemote = {
-      ...(conflict.remotePayload as T),
+    return next;
+  }
+
+  const nowIso = new Date().toISOString();
+  const filtered = next.posts.filter((i) => i.id !== conflict.entityId);
+  if (choice === 'local') {
+    next.posts = [{ ...(conflict.localPayload as BlogPost), updatedAt: nowIso }, ...filtered];
+  } else if (choice === 'remote') {
+    next.posts = [{ ...(conflict.remotePayload as BlogPost), updatedAt: nowIso }, ...filtered];
+  } else {
+    const localItem = { ...(conflict.localPayload as BlogPost), updatedAt: nowIso };
+    const forkedRemote: BlogPost = {
+      ...(conflict.remotePayload as BlogPost),
       id: `${conflict.entityId}-cloud-${Math.random().toString(36).slice(2, 6)}`,
       updatedAt: nowIso,
     };
-    return [localItem, forkedRemote, ...filtered];
-  };
-
-  if (conflict.entityType === 'post') next.posts = applyToCollection(next.posts);
-  if (conflict.entityType === 'event') next.events = applyToCollection(next.events);
-  if (conflict.entityType === 'studyLog') next.studyLogs = applyToCollection(next.studyLogs);
-  if (conflict.entityType === 'subject') next.subjects = applyToCollection(next.subjects);
+    next.posts = [localItem, forkedRemote, ...filtered];
+  }
 
   return next;
 }

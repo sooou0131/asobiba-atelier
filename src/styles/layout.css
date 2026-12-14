@@ -123,6 +123,19 @@
   padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
 }
 
+html[data-regime='portrait'],
+body:has([data-regime='portrait']) {
+  scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+[data-regime='portrait'] button,
+[data-regime='portrait'] input,
+[data-regime='portrait'] textarea,
+[data-regime='portrait'] select,
+[data-regime='portrait'] article {
+  scroll-margin-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
 /* Morphing Nav Dock container */
 .morph-nav-dock {
   position: sticky;
@@ -258,27 +271,38 @@
   min-width: 0;
 }
 
-/* Fluid multi-column helpers reacting to aspect regime */
-.split-grid-2 {
+/* Twitter / X-inspired Feed + Right Rail Grid */
+.twitter-shell-grid {
   display: grid;
   gap: var(--space-gap);
-  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.95fr);
+  grid-template-columns: minmax(0, 1fr) minmax(290px, 360px);
   align-items: start;
 }
 
-[data-regime='square'] .split-grid-2,
-[data-regime='portrait'] .split-grid-2 {
+[data-regime='square'] .twitter-shell-grid,
+[data-regime='portrait'] .twitter-shell-grid {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.cards-masonry-grid {
-  display: grid;
+.twitter-center-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-gap);
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
 }
 
-[data-regime='portrait'] .cards-masonry-grid {
-  grid-template-columns: minmax(0, 1fr);
+.twitter-right-rail {
+  min-width: 0;
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-gap);
+}
+
+[data-regime='square'] .twitter-right-rail,
+[data-regime='portrait'] .twitter-right-rail {
+  position: static;
 }
 
 .studio-grid {

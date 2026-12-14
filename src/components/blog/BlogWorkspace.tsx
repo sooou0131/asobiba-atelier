@@ -2,13 +2,19 @@ import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Bookmark,
+  Camera,
   Cloud,
   Download,
   Edit3,
   HardDrive,
+  Hash,
+  Images,
+  MessageCircle,
+  MoreHorizontal,
+  Pin,
   Plus,
   Search,
-  Sparkles,
+  Send,
   Trash2,
   X,
 } from 'lucide-react';
@@ -21,6 +27,9 @@ import { StickerIcon } from '../common/AppIcons';
 import { IOSSheet } from '../glass/IOSSheet';
 import { BlogEditor } from './BlogEditor';
 import { MarkdownRenderer } from './MarkdownRenderer';
+import { MediaGalleryTab } from './MediaGalleryTab';
+import { MediaGrid } from './MediaGrid';
+import { QuickComposer } from './QuickComposer';
 
 const STICKER_META: Array<{ key: StickerKey; label: string; color: string }> = [
   { key: 'sparkle', label: 'ひらめき', color: '#E99628' },
@@ -47,7 +56,13 @@ function spawnConfettiBurst(clientX: number, clientY: number, color: string): vo
   }
 }
 
-interface BlogCardItemProps {
+function formatRelativeDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' });
+}
+
+interface FeedPostCardProps {
   post: BlogPost;
   selected?: boolean;
   onOpen: (post: BlogPost) => void;
@@ -55,16 +70,24 @@ interface BlogCardItemProps {
   onReact: (postId: string, key: StickerKey, e: React.MouseEvent) => void;
 }
 
-const BlogCardItem: React.FC<BlogCardItemProps> = ({
+const FeedPostCard: React.FC<FeedPostCardProps> = ({
   post,
   selected,
   onOpen,
   onEdit,
   onReact,
 }) => {
-  const { togglePostBookmark, deletePost, setContextMenu, pushToast } = useApp();
+  const {
+    authorProfile,
+    setAvatarEditorOpen,
+    togglePostBookmark,
+    togglePinPost,
+    deletePost,
+    setContextMenu,
+    openLightbox,
+    pushToast,
+  } = useApp();
   const [lifted, setLifted] = useState(false);
-  const [imgFailed, setImgFailed] = useState(false);
 
   const openMenu = (x: number, y: number) => {
     setLifted(true);
@@ -74,8 +97,14 @@ const BlogCardItem: React.FC<BlogCardItemProps> = ({
       y,
       title: post.title,
       actions: [
-        { id: 'read', label: '記事を読む', iconKey: 'read', onSelect: () => onOpen(post) },
+        { id: 'read', label: 'スレッドを開く', iconKey: 'read', onSelect: () => onOpen(post) },
         { id: 'edit', label: '編集する', iconKey: 'edit', onSelect: () => onEdit(post) },
+        {
+          id: 'pin',
+          label: post.pinned ? '固定を解除' : 'プロフィールに固定',
+          iconKey: 'pin',
+          onSelect: () => togglePinPost(post.id),
+        },
         {
           id: 'bookmark',
           label: post.bookmarked ? 'ブックマーク解除' : 'ブックマーク',
@@ -109,16 +138,19 @@ const BlogCardItem: React.FC<BlogCardItemProps> = ({
     });
   };
 
-  const { handlers, wasTriggered } = useLongPress({
-    onTrigger: openMenu,
-  });
+  const { handlers, wasTriggered } = useLongPress({ onTrigger: openMenu });
+  const plainExcerpt = post.bodyMarkdown
+    .replace(/^#+\s*/gm, '')
+    .replace(/^>\s*/gm, '')
+    .replace(/```[\s\S]*?```/g, '')
+    .trim();
 
   return (
     <motion.article
       layout
-      initial={{ opacity: 0, y: 14 }}
+      initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`surface-card interactive blog-card ${lifted ? 'long-press-lifted' : ''}`}
+      className={`surface-card interactive twitter-post-card ${lifted ? 'long-press-lifted' : ''}`}
       style={{
         borderColor: selected ? 'var(--accent)' : undefined,
         boxShadow: selected ? '0 0 0 2px var(--accent-soft)' : undefined,
@@ -128,97 +160,136 @@ const BlogCardItem: React.FC<BlogCardItemProps> = ({
         if (!wasTriggered()) onOpen(post);
       }}
     >
-      <div className="blog-card-cover">
-        {!imgFailed && (
-          <img
-            src={post.coverUrl}
-            alt={post.title}
-            loading="lazy"
-            onError={() => setImgFailed(true)}
-          />
-        )}
-        <div
-          style={{
-            position: 'absolute',
-            top: 10,
-            left: 10,
-            display: 'flex',
-            gap: 6,
-          }}
-        >
-          <span
-            className={`pill-badge ${post.status === 'local-draft' ? 'accent' : 'teal'}`}
-            style={{ background: 'rgba(255,255,255,0.88)', backdropFilter: 'blur(8px)' }}
-          >
-            {post.status === 'local-draft' ? (
-              <>
-                <HardDrive size={11} /> ローカル下書き
-              </>
-            ) : (
-              <>
-                <Cloud size={11} /> 公開・同期
-              </>
-            )}
-          </span>
-        </div>
-
+      {/* Left Avatar Gutter */}
+      <div className="twitter-post-gutter" onClick={(e) => e.stopPropagation()}>
         <button
           type="button"
-          aria-label="ブックマーク"
-          onClick={(e) => {
-            e.stopPropagation();
-            togglePostBookmark(post.id);
-          }}
-          style={{
-            position: 'absolute',
-            top: 10,
-            right: 10,
-            width: 32,
-            height: 32,
-            borderRadius: 999,
-            background: post.bookmarked ? 'var(--accent)' : 'rgba(20,24,30,0.52)',
-            color: '#fff',
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
+          onClick={() => setAvatarEditorOpen(true)}
+          title="アイコンを変更"
+          style={{ padding: 0 }}
         >
-          <Bookmark size={14} fill={post.bookmarked ? '#fff' : 'none'} />
+          <img
+            src={authorProfile.avatarUrl}
+            alt={authorProfile.displayName}
+            className={`avatar-img avatar-frame-${authorProfile.avatarFrame}`}
+            style={{ width: 42, height: 42 }}
+          />
         </button>
       </div>
 
-      <div className="blog-card-body">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-          <span className="pill-badge">{post.mood}</span>
-          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-            読了目安 {post.readingMinutes}分
-          </span>
-        </div>
+      {/* Right Content Column */}
+      <div className="twitter-post-main">
+        {post.pinned && (
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '0.73rem', fontWeight: 800, color: 'var(--text-muted)' }}>
+            <Pin size={12} /> 固定されたポスト
+          </div>
+        )}
 
-        <h3 style={{ fontSize: '1.08rem', fontWeight: 800 }}>{post.title}</h3>
-        <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{post.subtitle}</p>
+        <div className="twitter-post-header">
+          <div className="twitter-author-row">
+            <span className="twitter-author-name">{authorProfile.displayName}</span>
+            <span className="twitter-author-handle">{authorProfile.handle}</span>
+            <span className="twitter-post-time">· {formatRelativeDate(post.createdAt)}</span>
+          </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-          {post.tags.map((t) => (
-            <span key={t} style={{ fontSize: '0.73rem', color: 'var(--accent-strong)', fontWeight: 700 }}>
-              #{t}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }} onClick={(e) => e.stopPropagation()}>
+            <span className={`pill-badge ${post.status === 'local-draft' ? 'accent' : 'teal'}`} style={{ fontSize: '0.7rem', padding: '2px 8px' }}>
+              {post.status === 'local-draft' ? (
+                <>
+                  <HardDrive size={10} /> 下書き
+                </>
+              ) : (
+                <>
+                  <Cloud size={10} /> 同期
+                </>
+              )}
             </span>
-          ))}
+            <button
+              type="button"
+              className="btn-icon"
+              style={{ width: 28, height: 28 }}
+              aria-label="メニューを開く"
+              onClick={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                openMenu(rect.left, rect.bottom + 4);
+              }}
+            >
+              <MoreHorizontal size={14} />
+            </button>
+          </div>
         </div>
 
-        <div className="sticker-row" onClick={(e) => e.stopPropagation()}>
-          {STICKER_META.map((st) => (
+        <h3 className="twitter-post-title">{post.title}</h3>
+
+        <p className="twitter-post-excerpt">
+          {plainExcerpt.length > 180 ? `${plainExcerpt.slice(0, 180)}...` : plainExcerpt}
+        </p>
+
+        {/* Twitter Multi-Image Mosaic */}
+        <MediaGrid
+          images={post.images}
+          onImageClick={(idx) => openLightbox('post', idx, post.id)}
+        />
+
+        {post.tags.length > 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {post.tags.map((t) => (
+              <span key={t} style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--accent-strong)' }}>
+                #{t}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {/* Twitter Action Row */}
+        <div className="twitter-action-bar" onClick={(e) => e.stopPropagation()}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
             <button
-              key={st.key}
               type="button"
               className="sticker-btn"
-              onClick={(e) => onReact(post.id, st.key, e)}
-              title={st.label}
+              onClick={() => onOpen(post)}
+              title="スレッドを開く"
             >
-              <StickerIcon sticker={st.key} size={13} />
-              <span>{post.reactions[st.key] ?? 0}</span>
+              <MessageCircle size={13} />
+              <span>{post.replies.length}</span>
             </button>
-          ))}
+
+            {STICKER_META.map((st) => (
+              <button
+                key={st.key}
+                type="button"
+                className="sticker-btn"
+                onClick={(e) => onReact(post.id, st.key, e)}
+                title={st.label}
+              >
+                <StickerIcon sticker={st.key} size={13} />
+                <span>{post.reactions[st.key] ?? 0}</span>
+              </button>
+            ))}
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <button
+              type="button"
+              className="sticker-btn"
+              aria-label="ブックマーク"
+              onClick={() => togglePostBookmark(post.id)}
+              style={{
+                color: post.bookmarked ? 'var(--accent)' : undefined,
+                borderColor: post.bookmarked ? 'var(--accent)' : undefined,
+              }}
+            >
+              <Bookmark size={13} fill={post.bookmarked ? 'currentColor' : 'none'} />
+            </button>
+            <button
+              type="button"
+              className="sticker-btn"
+              onClick={() => onEdit(post)}
+              aria-label="編集"
+            >
+              <Edit3 size={13} />
+            </button>
+          </div>
         </div>
       </div>
     </motion.article>
@@ -228,29 +299,34 @@ const BlogCardItem: React.FC<BlogCardItemProps> = ({
 export const BlogWorkspace: React.FC = () => {
   const {
     posts,
+    allMediaItems,
+    authorProfile,
+    setAvatarEditorOpen,
+    composeOpen,
+    setComposeOpen,
     reactToPost,
     deletePost,
     togglePostBookmark,
+    addReplyToPost,
+    openLightbox,
     effectiveOnline,
     pushToast,
   } = useApp();
 
   const { regime } = useViewportRegime();
+  const [feedTab, setFeedTab] = useState<'posts' | 'media' | 'drafts' | 'bookmarked'>('posts');
   const [query, setQuery] = useState('');
-  const [filterScope, setFilterScope] = useState<'all' | 'local-draft' | 'published' | 'bookmarked'>('all');
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [readingPostId, setReadingPostId] = useState<string | null>(null);
-  const [editorOpen, setEditorOpen] = useState(false);
   const [editingPost, setEditingPost] = useState<BlogPost | null>(null);
-  const [heroImgFailed, setHeroImgFailed] = useState(false);
+  const [replyDraft, setReplyDraft] = useState('');
 
   const visiblePosts = useMemo(() => {
     return posts
       .filter((p) => !p.deletedAt)
       .filter((p) => {
-        if (filterScope === 'local-draft') return p.status === 'local-draft';
-        if (filterScope === 'published') return p.status === 'published';
-        if (filterScope === 'bookmarked') return p.bookmarked;
+        if (feedTab === 'drafts') return p.status === 'local-draft';
+        if (feedTab === 'bookmarked') return p.bookmarked;
         return true;
       })
       .filter((p) => (selectedTag ? p.tags.includes(selectedTag) : true))
@@ -264,7 +340,7 @@ export const BlogWorkspace: React.FC = () => {
           p.tags.some((t) => t.toLowerCase().includes(q))
         );
       });
-  }, [posts, filterScope, selectedTag, query]);
+  }, [posts, feedTab, selectedTag, query]);
 
   const readingPost = useMemo(
     () => posts.find((p) => p.id === readingPostId && !p.deletedAt) ?? null,
@@ -300,63 +376,66 @@ export const BlogWorkspace: React.FC = () => {
     );
   };
 
-  const heroPost = visiblePosts[0] ?? null;
-  const restPosts = visiblePosts.slice(1);
-  const useUltrawideSplit = regime === 'ultrawide' && Boolean(readingPost);
+  const isWideSideRail = regime === 'ultrawide' || regime === 'desktop';
 
-  React.useEffect(() => {
-    setHeroImgFailed(false);
-  }, [heroPost?.coverUrl]);
+  const renderDetailThread = (post: BlogPost) => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <img
+          src={authorProfile.avatarUrl}
+          alt={authorProfile.displayName}
+          className={`avatar-img avatar-frame-${authorProfile.avatarFrame}`}
+          style={{ width: 40, height: 40 }}
+        />
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontWeight: 900, fontSize: '0.94rem' }}>{authorProfile.displayName}</div>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+            {authorProfile.handle} · {new Date(post.createdAt).toLocaleString('ja-JP')}
+          </div>
+        </div>
+      </div>
 
-  const renderReaderContent = (post: BlogPost) => (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <img
-        src={post.coverUrl}
-        alt={post.title}
-        onError={(e) => {
-          e.currentTarget.style.display = 'none';
-        }}
-        style={{ width: '100%', maxHeight: 240, objectFit: 'cover', borderRadius: 18 }}
+      <MediaGrid
+        images={post.images}
+        onImageClick={(idx) => openLightbox('post', idx, post.id)}
       />
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           <span className="pill-badge">{post.mood}</span>
           <span className="pill-badge teal">
             {post.status === 'local-draft' ? 'ローカル下書き' : '公開・同期済み'}
           </span>
-          {post.tags.map((t) => (
-            <span key={t} className="pill-badge">
-              #{t}
-            </span>
-          ))}
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           <button
             type="button"
             className="btn-secondary"
+            style={{ padding: '6px 11px', fontSize: '0.78rem' }}
             onClick={() => togglePostBookmark(post.id)}
           >
-            <Bookmark size={14} /> {post.bookmarked ? '保存済み' : '保存'}
+            <Bookmark size={13} /> {post.bookmarked ? '保存済み' : '保存'}
           </button>
           <button
             type="button"
             className="btn-secondary"
+            style={{ padding: '6px 11px', fontSize: '0.78rem' }}
             onClick={() => handleExportHtml(post)}
           >
-            <Download size={14} /> HTML書き出し
+            <Download size={13} /> HTML
           </button>
           <button
             type="button"
             className="btn-primary"
+            style={{ padding: '6px 12px', fontSize: '0.78rem' }}
             onClick={() => {
               setEditingPost(post);
               setReadingPostId(null);
-              setEditorOpen(true);
+              setComposeOpen(true);
             }}
           >
-            <Edit3 size={14} /> 編集
+            <Edit3 size={13} /> 編集
           </button>
           <button
             type="button"
@@ -366,16 +445,16 @@ export const BlogWorkspace: React.FC = () => {
               deletePost(post.id);
               setReadingPostId(null);
             }}
-            style={{ color: '#dc2626' }}
+            style={{ width: 32, height: 32, color: '#dc2626' }}
           >
-            <Trash2 size={15} />
+            <Trash2 size={14} />
           </button>
         </div>
       </div>
 
       <MarkdownRenderer markdown={post.bodyMarkdown} />
 
-      <div className="sticker-row" style={{ paddingTop: 12, borderTop: '1px solid var(--border-subtle)' }}>
+      <div className="sticker-row" style={{ paddingTop: 10, borderTop: '1px solid var(--border-subtle)', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
         {STICKER_META.map((st) => (
           <button
             key={st.key}
@@ -389,277 +468,362 @@ export const BlogWorkspace: React.FC = () => {
           </button>
         ))}
       </div>
+
+      {/* Thread Replies */}
+      <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <strong style={{ fontSize: '0.86rem' }}>スレッド返信 ({post.replies.length})</strong>
+
+        {post.replies.map((rep) => (
+          <div key={rep.id} className="surface-subtle" style={{ padding: '9px 12px', fontSize: '0.86rem' }}>
+            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginBottom: 2 }}>
+              {authorProfile.handle} · {new Date(rep.createdAt).toLocaleString('ja-JP')}
+            </div>
+            <div>{rep.body}</div>
+          </div>
+        ))}
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!replyDraft.trim()) return;
+            addReplyToPost(post.id, replyDraft);
+            setReplyDraft('');
+          }}
+          style={{ display: 'flex', gap: 8 }}
+        >
+          <input
+            id="thread-reply-input"
+            type="text"
+            className="field-input"
+            placeholder="スレッドに追記・返信する..."
+            value={replyDraft}
+            onChange={(e) => setReplyDraft(e.target.value)}
+          />
+          <button id="thread-reply-submit" type="submit" className="btn-primary" style={{ flexShrink: 0, padding: '8px 14px' }}>
+            <Send size={14} />
+          </button>
+        </form>
+      </div>
     </div>
   );
 
   return (
-    <section aria-label="ブログとクリエイティブノート">
-      <div className="section-header-row">
-        <div className="section-title-group">
-          <h1 className="section-title">sooou`s vlog ブログ & ノート</h1>
-          <p className="section-subtitle">
-            ローカルでサクサク書いて、リアクションや勉強ログを楽しく彩る（長押し・右クリックでメニュー）
-          </p>
-        </div>
+    <section aria-label="Twitter風ブログタイムライン">
+      <div className="twitter-shell-grid">
+        {/* Center Twitter Timeline Column */}
+        <div className="twitter-center-col">
+          {/* Twitter Profile Banner & Clickable Custom Avatar Header */}
+          <div className="surface-card twitter-profile-card">
+            <div className="twitter-banner">
+              <img
+                src={authorProfile.bannerUrl}
+                alt="プロフィールバナー"
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                }}
+              />
+            </div>
 
-        <button
-          id="new-blog-post-btn"
-          type="button"
-          className="btn-primary"
-          onClick={() => {
-            setEditingPost(null);
-            setEditorOpen(true);
-          }}
-        >
-          <Plus size={16} /> 記事を書く
-        </button>
-      </div>
-
-      {/* Filter & Search Bar */}
-      <div
-        className="surface-card"
-        style={{
-          padding: 12,
-          marginBottom: 'var(--space-gap)',
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          gap: 10,
-        }}
-      >
-        <div style={{ position: 'relative', flex: '1 1 220px' }}>
-          <Search
-            size={15}
-            style={{
-              position: 'absolute',
-              left: 12,
-              top: '50%',
-              transform: 'translateY(-50%)',
-              color: 'var(--text-muted)',
-            }}
-          />
-          <input
-            id="blog-search-input"
-            type="search"
-            className="field-input"
-            placeholder="キーワード・タグで検索..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            style={{ paddingLeft: 34 }}
-          />
-        </div>
-
-        <div className="segmented-control">
-          {(
-            [
-              { id: 'all', label: 'すべて' },
-              { id: 'local-draft', label: 'ローカル下書き' },
-              { id: 'published', label: '公開・同期' },
-              { id: 'bookmarked', label: '保存済み' },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={`segmented-item ${filterScope === item.id ? 'active' : ''}`}
-              onClick={() => setFilterScope(item.id)}
-            >
-              {filterScope === item.id && <span className="segmented-pill-bg" />}
-              {item.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Tag filter chips */}
-      {allTags.length > 0 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 'var(--space-gap)' }}>
-          <button
-            type="button"
-            className={`swatch-chip ${selectedTag === null ? 'active' : ''}`}
-            onClick={() => setSelectedTag(null)}
-          >
-            # すべて
-          </button>
-          {allTags.map((tag) => (
-            <button
-              key={tag}
-              type="button"
-              className={`swatch-chip ${selectedTag === tag ? 'active' : ''}`}
-              onClick={() => setSelectedTag(selectedTag === tag ? null : tag)}
-            >
-              #{tag}
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className={useUltrawideSplit ? 'blog-ultrawide-split' : undefined}>
-        <div>
-          {/* Featured Hero Card */}
-          {heroPost ? (
-            <motion.article
-              layout
-              className="surface-card interactive blog-hero-card"
-              onClick={() => setReadingPostId(heroPost.id)}
-            >
-              <div className="blog-hero-media">
-                {!heroImgFailed && (
-                  <img
-                    src={heroPost.coverUrl}
-                    alt={heroPost.title}
-                    onError={() => setHeroImgFailed(true)}
-                  />
-                )}
-              </div>
-              <div className="blog-hero-content">
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-                    <span className="pill-badge accent">
-                      <Sparkles size={12} /> ピックアップノート
-                    </span>
-                    <span className="pill-badge">{heroPost.mood}</span>
-                    <span className="pill-badge teal">
-                      {heroPost.status === 'local-draft' ? 'ローカル保存' : '同期・公開対象'}
-                    </span>
-                  </div>
-
-                  <h2 style={{ fontSize: 'clamp(1.22rem, 2vw, 1.56rem)', fontWeight: 900 }}>
-                    {heroPost.title}
-                  </h2>
-                  <p style={{ color: 'var(--text-secondary)', fontSize: '0.94rem' }}>
-                    {heroPost.subtitle}
-                  </p>
-
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    {heroPost.tags.map((t) => (
-                      <span key={t} style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--accent-strong)' }}>
-                        #{t}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <div
-                  style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 10,
-                    paddingTop: 8,
-                  }}
-                  onClick={(e) => e.stopPropagation()}
+            <div className="twitter-profile-body">
+              <div className="twitter-profile-top-row">
+                <button
+                  id="profile-avatar-edit-btn"
+                  type="button"
+                  className="twitter-profile-avatar-btn"
+                  onClick={() => setAvatarEditorOpen(true)}
+                  aria-label="アイコンとプロフィールを変更"
                 >
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    {STICKER_META.map((st) => (
-                      <button
-                        key={st.key}
-                        type="button"
-                        className="sticker-btn"
-                        onClick={(e) => handleReact(heroPost.id, st.key, e)}
-                        title={st.label}
-                      >
-                        <StickerIcon sticker={st.key} size={13} />
-                        <span>{heroPost.reactions[st.key] ?? 0}</span>
-                      </button>
-                    ))}
-                  </div>
+                  <img
+                    src={authorProfile.avatarUrl}
+                    alt={authorProfile.displayName}
+                    className={`avatar-img avatar-frame-${authorProfile.avatarFrame}`}
+                    style={{ width: 78, height: 78, border: '3px solid var(--bg-canvas)' }}
+                  />
+                  <span className="twitter-avatar-edit-badge">
+                    <Camera size={13} />
+                  </span>
+                </button>
 
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   <button
                     type="button"
                     className="btn-secondary"
+                    style={{ padding: '7px 13px', fontSize: '0.8rem' }}
+                    onClick={() => setAvatarEditorOpen(true)}
+                  >
+                    アイコン・プロフィール編集
+                  </button>
+                  <button
+                    id="new-blog-post-btn"
+                    type="button"
+                    className="btn-primary"
+                    style={{ padding: '7px 14px', fontSize: '0.8rem' }}
                     onClick={() => {
-                      setEditingPost(heroPost);
-                      setEditorOpen(true);
+                      setEditingPost(null);
+                      setComposeOpen(true);
                     }}
                   >
-                    <Edit3 size={14} /> 編集
+                    <Plus size={15} /> 詳細エディタ
                   </button>
                 </div>
               </div>
-            </motion.article>
-          ) : (
-            <div className="surface-card" style={{ padding: 32, textAlign: 'center' }}>
-              <p style={{ color: 'var(--text-secondary)', marginBottom: 12 }}>
-                条件に一致する記事が見つかりませんでした。
-              </p>
-              <button
-                type="button"
-                className="btn-primary"
-                onClick={() => {
-                  setQuery('');
-                  setSelectedTag(null);
-                  setFilterScope('all');
-                }}
-              >
-                すべて表示
-              </button>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <h1 style={{ fontSize: '1.28rem', fontWeight: 900 }}>{authorProfile.displayName}</h1>
+                  <span style={{ fontSize: '0.84rem', color: 'var(--text-muted)', fontWeight: 700 }}>
+                    {authorProfile.handle}
+                  </span>
+                </div>
+                <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+                  {authorProfile.bio}
+                </p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, marginTop: 4, fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                  <span><strong style={{ color: 'var(--text-primary)' }}>{posts.filter((p) => !p.deletedAt).length}</strong> ポスト</span>
+                  <button
+                    type="button"
+                    onClick={() => openLightbox('all', 0, null)}
+                    style={{ color: 'var(--accent-strong)', fontWeight: 700 }}
+                  >
+                    <strong>{allMediaItems.length}</strong> 枚の画像を一気見
+                  </button>
+                </div>
+              </div>
             </div>
+          </div>
+
+          {/* Sticky Twitter Feed Tabs */}
+          <div className="surface-card twitter-sticky-tabs glass-capsule">
+            {(
+              [
+                { id: 'posts', label: 'ポスト' },
+                { id: 'media', label: `メディア (${allMediaItems.length})` },
+                { id: 'drafts', label: '下書き' },
+                { id: 'bookmarked', label: 'ブックマーク' },
+              ] as const
+            ).map((tab) => {
+              const active = feedTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  id={`feed-tab-${tab.id}`}
+                  type="button"
+                  className={`twitter-tab-btn ${active ? 'active' : ''}`}
+                  onClick={() => setFeedTab(tab.id)}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="twitter-feed-tab-pill"
+                      className="segmented-pill-bg"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    />
+                  )}
+                  <span style={{ position: 'relative', zIndex: 1 }}>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Inline Quick Composer (shown in Posts / Drafts view) */}
+          {feedTab !== 'media' && (
+            <QuickComposer
+              onOpenFullEditor={() => {
+                setEditingPost(null);
+                setComposeOpen(true);
+              }}
+            />
           )}
 
-          {/* Masonry Cards */}
-          {restPosts.length > 0 && (
-            <div className="cards-masonry-grid">
-              {restPosts.map((post) => (
-                <BlogCardItem
-                  key={post.id}
-                  post={post}
-                  selected={readingPost?.id === post.id}
-                  onOpen={(p) => setReadingPostId(p.id)}
-                  onEdit={(p) => {
-                    setEditingPost(p);
-                    setEditorOpen(true);
-                  }}
-                  onReact={handleReact}
-                />
-              ))}
+          {/* Media Wall vs Timeline Stream */}
+          {feedTab === 'media' ? (
+            <MediaGalleryTab
+              onOpenPost={(pid) => {
+                setFeedTab('posts');
+                setReadingPostId(pid);
+              }}
+            />
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-gap)' }}>
+              {visiblePosts.length === 0 ? (
+                <div className="surface-card" style={{ padding: 30, textAlign: 'center' }}>
+                  <p style={{ color: 'var(--text-secondary)', marginBottom: 12 }}>
+                    表示できるポストが見つかりませんでした。
+                  </p>
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={() => {
+                      setQuery('');
+                      setSelectedTag(null);
+                      setFeedTab('posts');
+                    }}
+                  >
+                    すべてのポストを表示
+                  </button>
+                </div>
+              ) : (
+                visiblePosts.map((post) => (
+                  <FeedPostCard
+                    key={post.id}
+                    post={post}
+                    selected={readingPost?.id === post.id}
+                    onOpen={(p) => setReadingPostId(p.id)}
+                    onEdit={(p) => {
+                      setEditingPost(p);
+                      setComposeOpen(true);
+                    }}
+                    onReact={handleReact}
+                  />
+                ))
+              )}
             </div>
           )}
         </div>
 
-        {/* Ultrawide Dual-Pane Sticky Reader */}
-        {useUltrawideSplit && readingPost && (
-          <motion.aside
-            layout
-            initial={{ opacity: 0, x: 18 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="surface-card blog-split-reader"
-            aria-label="記事リーダーペイン"
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-              <h2 style={{ fontSize: '1.15rem', fontWeight: 900 }}>{readingPost.title}</h2>
-              <button
-                type="button"
-                className="btn-icon"
-                onClick={() => setReadingPostId(null)}
-                aria-label="リーダーを閉じる"
-                style={{ width: 32, height: 32, flexShrink: 0 }}
-              >
-                <X size={15} />
-              </button>
-            </div>
-            {renderReaderContent(readingPost)}
-          </motion.aside>
-        )}
+        {/* Right Sidebar (Search + Quick All-Media 6-Tile + Tags OR Post Detail Thread Pane) */}
+        <aside
+          className="twitter-right-rail"
+          aria-label={isWideSideRail && readingPost ? 'ポスト詳細ペイン' : '検索とメディアギャラリー'}
+        >
+          {isWideSideRail && readingPost ? (
+            <motion.div
+              layout
+              initial={{ opacity: 0, x: 14 }}
+              animate={{ opacity: 1, x: 0 }}
+              className="surface-card"
+              style={{ padding: 20, maxHeight: 'calc(100dvh - 108px)', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <h2 style={{ fontSize: '1.08rem', fontWeight: 900 }}>{readingPost.title}</h2>
+                <button
+                  type="button"
+                  className="btn-icon"
+                  onClick={() => setReadingPostId(null)}
+                  aria-label="詳細を閉じる"
+                  style={{ width: 32, height: 32, flexShrink: 0 }}
+                >
+                  <X size={15} />
+                </button>
+              </div>
+              {renderDetailThread(readingPost)}
+            </motion.div>
+          ) : (
+            <>
+              {/* Search Card */}
+              <div className="surface-card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ position: 'relative' }}>
+                  <Search
+                    size={15}
+                    style={{
+                      position: 'absolute',
+                      left: 12,
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      color: 'var(--text-muted)',
+                    }}
+                  />
+                  <input
+                    id="blog-search-input"
+                    type="search"
+                    className="field-input"
+                    placeholder="ポスト・タグを検索..."
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    style={{ paddingLeft: 34 }}
+                  />
+                </div>
+              </div>
+
+              {/* 6-tile Quick All-Images Preview */}
+              <div className="surface-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <strong style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.94rem' }}>
+                    <Images size={16} style={{ color: 'var(--accent)' }} />
+                    メディア一気見
+                  </strong>
+                  <button
+                    id="sidebar-view-all-media-btn"
+                    type="button"
+                    className="btn-secondary"
+                    style={{ padding: '4px 10px', fontSize: '0.74rem' }}
+                    onClick={() => openLightbox('all', 0, null)}
+                  >
+                    すべて拡大 ({allMediaItems.length})
+                  </button>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 5 }}>
+                  {allMediaItems.slice(0, 6).map((item, idx) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      style={{
+                        aspectRatio: '1',
+                        borderRadius: 10,
+                        overflow: 'hidden',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                      onClick={() => openLightbox('all', idx, item.postId)}
+                    >
+                      <img
+                        src={item.url}
+                        alt={item.caption || item.postTitle}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Tags Filter Card */}
+              {allTags.length > 0 && (
+                <div className="surface-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <strong style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.94rem' }}>
+                    <Hash size={15} style={{ color: 'var(--accent)' }} />
+                    トピックタグ
+                  </strong>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    <button
+                      type="button"
+                      className={`swatch-chip ${selectedTag === null ? 'active' : ''}`}
+                      onClick={() => setSelectedTag(null)}
+                    >
+                      すべて
+                    </button>
+                    {allTags.map((tag) => (
+                      <button
+                        key={tag}
+                        type="button"
+                        className={`swatch-chip ${selectedTag === tag ? 'active' : ''}`}
+                        onClick={() => setSelectedTag(selectedTag === tag ? null : tag)}
+                      >
+                        #{tag}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </aside>
       </div>
 
-      {/* Article Reader Sheet for non-ultrawide viewports */}
+      {/* Post Detail Sheet on Square / Portrait viewports */}
       <IOSSheet
-        open={!useUltrawideSplit && Boolean(readingPost)}
+        open={!isWideSideRail && Boolean(readingPost)}
         onClose={() => setReadingPostId(null)}
         title={readingPost?.title}
-        maxWidth={820}
+        maxWidth={780}
       >
-        {readingPost && renderReaderContent(readingPost)}
+        {readingPost && renderDetailThread(readingPost)}
       </IOSSheet>
 
-      {/* Markdown Editor Sheet */}
+      {/* Full Markdown Editor Sheet */}
       <BlogEditor
-        open={editorOpen}
+        open={composeOpen}
         initialPost={editingPost}
         onClose={() => {
-          setEditorOpen(false);
+          setComposeOpen(false);
           setEditingPost(null);
         }}
       />

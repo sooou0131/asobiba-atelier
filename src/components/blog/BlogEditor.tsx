@@ -1,18 +1,12 @@
 import React, { useState } from 'react';
-import { CalendarPlus, ImagePlus, Save, Send } from 'lucide-react';
-import type { BlogPost } from '../../types';
+import { ImagePlus, Save, Send, X } from 'lucide-react';
+import type { BlogPost, PostImage } from '../../types';
 import { useApp } from '../../store/AppContext';
-import { COVER_ILLUSTRATIONS, formatDateISO } from '../../data/seedData';
+import { STUDIO_IMAGE_PRESETS } from '../../data/seedData';
 import { saveBlobData } from '../../storage/localDb';
 import { fileToDataUrl } from '../../sync/onlineServices';
 import { IOSSheet } from '../glass/IOSSheet';
 import { MarkdownRenderer } from './MarkdownRenderer';
-
-const PRESET_COVERS = [
-  { label: '勉強デスク', url: COVER_ILLUSTRATIONS.studyDesk },
-  { label: 'ガラスプリズム', url: COVER_ILLUSTRATIONS.glassPrism },
-  { label: '夜の港ランプ', url: COVER_ILLUSTRATIONS.nightMusic },
-];
 
 const MOOD_CHOICES = ['ひらめき', '集中', 'ひと息', 'リズム', 'おだやか'];
 
@@ -23,14 +17,14 @@ interface BlogEditorProps {
 }
 
 export const BlogEditor: React.FC<BlogEditorProps> = ({ open, initialPost, onClose }) => {
-  const { savePost, studyLogs, subjects, pushToast } = useApp();
+  const { savePost, authorProfile, pushToast } = useApp();
 
   const [title, setTitle] = useState(initialPost?.title ?? '');
   const [subtitle, setSubtitle] = useState(initialPost?.subtitle ?? '');
   const [bodyMarkdown, setBodyMarkdown] = useState(
-    initialPost?.bodyMarkdown ?? '## 今日のメモ\n\n思ったことや勉強して気づいたことを自由に書きましょう。\n'
+    initialPost?.bodyMarkdown ?? '## 今日のメモ\n\n思ったことや写真の感想を自由に書きましょう。\n'
   );
-  const [coverUrl, setCoverUrl] = useState(initialPost?.coverUrl ?? COVER_ILLUSTRATIONS.studyDesk);
+  const [images, setImages] = useState<PostImage[]>(initialPost?.images ?? []);
   const [tagsInput, setTagsInput] = useState(initialPost?.tags.join(', ') ?? '日常メモ, 学び');
   const [mood, setMood] = useState(initialPost?.mood ?? 'ひらめき');
   const [previewMode, setPreviewMode] = useState<'split' | 'edit' | 'preview'>('split');
@@ -41,9 +35,9 @@ export const BlogEditor: React.FC<BlogEditorProps> = ({ open, initialPost, onClo
       setSubtitle(initialPost?.subtitle ?? '');
       setBodyMarkdown(
         initialPost?.bodyMarkdown ??
-          '## 今日のメモ\n\n思ったことや勉強して気づいたことを自由に書きましょう。\n'
+          '## 今日のメモ\n\n思ったことや写真の感想を自由に書きましょう。\n'
       );
-      setCoverUrl(initialPost?.coverUrl ?? COVER_ILLUSTRATIONS.studyDesk);
+      setImages(initialPost?.images ?? []);
       setTagsInput(initialPost?.tags.join(', ') ?? '日常メモ, 学び');
       setMood(initialPost?.mood ?? 'ひらめき');
     }
@@ -53,40 +47,35 @@ export const BlogEditor: React.FC<BlogEditorProps> = ({ open, initialPost, onClo
     setBodyMarkdown((prev) => `${prev.trimEnd()}\n\n${snippet}\n`);
   };
 
-  const insertTodayStudySummary = () => {
-    const today = formatDateISO(new Date());
-    const todayLogs = studyLogs.filter((l) => !l.deletedAt && l.date === today);
-    const totalMins = todayLogs.reduce((acc, l) => acc + l.durationMinutes, 0);
-    const lines = todayLogs.map((l) => {
-      const sub = subjects.find((s) => s.id === l.subjectId);
-      return `- **${sub?.name ?? '自習'}**: ${l.durationMinutes}分（${l.note || '集中'}）`;
-    });
-    const block =
-      `## 今日の勉強サマリー (${today})\n` +
-      `合計 **${totalMins}分** 学習しました。\n` +
-      (lines.length > 0 ? lines.join('\n') : '- まだ記録がありません（カレンダーから追加できます）');
-    insertSnippet(block);
-    pushToast('今日の勉強記録をMarkdownに差し込みました', 'info');
-  };
+  const handleMultiImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
 
-  const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const dataUrl = await fileToDataUrl(file);
-    const blobId = `cover-${Date.now()}`;
-    await saveBlobData({
-      id: blobId,
-      name: file.name,
-      mimeType: file.type,
-      dataUrl,
-      createdAt: new Date().toISOString(),
-    });
-    setCoverUrl(dataUrl);
-    pushToast('カバー画像をローカル保存しました', 'success');
+    const uploaded: PostImage[] = [];
+    for (const file of files) {
+      const dataUrl = await fileToDataUrl(file);
+      const blobId = `img-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      await saveBlobData({
+        id: blobId,
+        name: file.name,
+        mimeType: file.type,
+        dataUrl,
+        createdAt: new Date().toISOString(),
+      });
+      uploaded.push({
+        id: blobId,
+        url: dataUrl,
+        caption: file.name.replace(/\.[^.]+$/, ''),
+        blobId,
+      });
+    }
+    setImages((prev) => [...prev, ...uploaded]);
+    pushToast(`${uploaded.length}枚の画像をローカル保存しました`, 'success');
+    e.target.value = '';
   };
 
   const handleSave = (status: 'local-draft' | 'published') => {
-    const cleanTitle = title.trim() || '無題のノート';
+    const cleanTitle = title.trim() || '無題のポスト';
     const tags = tagsInput
       .split(/[,、\s]+/)
       .map((t) => t.replace(/^#/, '').trim())
@@ -96,13 +85,15 @@ export const BlogEditor: React.FC<BlogEditorProps> = ({ open, initialPost, onClo
     savePost({
       id: initialPost?.id ?? `post-${Date.now().toString(36)}`,
       title: cleanTitle,
-      subtitle: subtitle.trim() || 'sooou`s vlog からのノート',
+      subtitle: subtitle.trim() || `${authorProfile.handle} からのノート`,
       bodyMarkdown,
-      coverUrl,
+      images,
       tags: tags.length > 0 ? tags : ['日記'],
       mood,
       reactions: initialPost?.reactions ?? { sparkle: 1, focus: 0, coffee: 0, music: 0 },
+      replies: initialPost?.replies ?? [],
       bookmarked: initialPost?.bookmarked ?? false,
+      pinned: initialPost?.pinned ?? false,
       status,
       readingMinutes: 1,
       createdAt: initialPost?.createdAt ?? nowIso,
@@ -116,8 +107,28 @@ export const BlogEditor: React.FC<BlogEditorProps> = ({ open, initialPost, onClo
     <IOSSheet
       open={open}
       onClose={onClose}
-      title={initialPost ? '記事を編集する' : '新しいブログ記事を書く'}
+      title={initialPost ? 'ポストを編集する' : '詳細Markdownエディタで書く'}
       maxWidth={920}
+      footer={
+        <>
+          <button
+            id="blog-save-draft"
+            type="button"
+            className="btn-secondary"
+            onClick={() => handleSave('local-draft')}
+          >
+            <Save size={15} /> ローカル下書きとして保存
+          </button>
+          <button
+            id="blog-save-publish"
+            type="button"
+            className="btn-primary"
+            onClick={() => handleSave('published')}
+          >
+            <Send size={15} /> 公開・同期キューに保存
+          </button>
+        </>
+      }
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 10 }}>
@@ -125,7 +136,7 @@ export const BlogEditor: React.FC<BlogEditorProps> = ({ open, initialPost, onClo
             id="blog-editor-title"
             type="text"
             className="field-input"
-            placeholder="記事タイトル（例：今日の勉強の発見と3D実験）"
+            placeholder="タイトル（タイムラインの見出し）"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             style={{ fontSize: '1.05rem', fontWeight: 800 }}
@@ -140,23 +151,92 @@ export const BlogEditor: React.FC<BlogEditorProps> = ({ open, initialPost, onClo
           />
         </div>
 
-        {/* Cover & Mood */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-          {PRESET_COVERS.map((c) => (
-            <button
-              key={c.url}
-              type="button"
-              className={coverUrl === c.url ? 'btn-primary' : 'btn-secondary'}
-              onClick={() => setCoverUrl(c.url)}
-              style={{ padding: '6px 12px', fontSize: '0.78rem' }}
-            >
-              {c.label}
-            </button>
-          ))}
-          <label className="btn-secondary" style={{ padding: '6px 12px', fontSize: '0.78rem', cursor: 'pointer' }}>
-            <ImagePlus size={14} /> 画像を添付
-            <input type="file" accept="image/*" onChange={handleCoverUpload} style={{ display: 'none' }} />
-          </label>
+        {/* Multi-image manager */}
+        <div className="surface-subtle" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+            <label className="btn-primary" style={{ padding: '6px 12px', fontSize: '0.78rem', cursor: 'pointer' }}>
+              <ImagePlus size={14} /> 複数画像をアップロード
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handleMultiImageUpload}
+                style={{ display: 'none' }}
+              />
+            </label>
+            {STUDIO_IMAGE_PRESETS.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                className="btn-secondary"
+                onClick={() =>
+                  setImages((prev) => [
+                    ...prev,
+                    { id: `img-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`, url: c.url, caption: c.label },
+                  ])
+                }
+                style={{ padding: '5px 10px', fontSize: '0.75rem' }}
+              >
+                + {c.label}
+              </button>
+            ))}
+          </div>
+
+          {images.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+              {images.map((img, idx) => (
+                <div
+                  key={img.id}
+                  style={{
+                    width: 124,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 4,
+                  }}
+                >
+                  <div style={{ position: 'relative', height: 76, borderRadius: 10, overflow: 'hidden' }}>
+                    <img
+                      src={img.url}
+                      alt={img.caption || `画像 ${idx + 1}`}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setImages((prev) => prev.filter((x) => x.id !== img.id))}
+                      aria-label="画像を削除"
+                      style={{
+                        position: 'absolute',
+                        top: 4,
+                        right: 4,
+                        width: 22,
+                        height: 22,
+                        borderRadius: 999,
+                        background: 'rgba(15, 20, 28, 0.8)',
+                        color: '#fff',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    className="field-input"
+                    placeholder="キャプション"
+                    value={img.caption ?? ''}
+                    onChange={(e) =>
+                      setImages((prev) =>
+                        prev.map((x) => (x.id === img.id ? { ...x, caption: e.target.value } : x))
+                      )
+                    }
+                    style={{ padding: '4px 7px', fontSize: '0.72rem' }}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
@@ -192,13 +272,8 @@ export const BlogEditor: React.FC<BlogEditorProps> = ({ open, initialPost, onClo
             <button type="button" className="btn-secondary" style={{ padding: '5px 10px', fontSize: '0.76rem' }} onClick={() => insertSnippet('> ここに大切なメモを書く')}>
               引用
             </button>
-            <button
-              type="button"
-              className="btn-secondary"
-              style={{ padding: '5px 11px', fontSize: '0.76rem', color: 'var(--accent-2)' }}
-              onClick={insertTodayStudySummary}
-            >
-              <CalendarPlus size={14} /> 今日の勉強記録を差し込む
+            <button type="button" className="btn-secondary" style={{ padding: '5px 10px', fontSize: '0.76rem' }} onClick={() => insertSnippet('```ts\nconst note = "sooou`s vlog";\n```')}>
+              コード
             </button>
           </div>
 
@@ -230,7 +305,7 @@ export const BlogEditor: React.FC<BlogEditorProps> = ({ open, initialPost, onClo
             <textarea
               id="blog-editor-body"
               className="field-textarea"
-              rows={11}
+              rows={10}
               value={bodyMarkdown}
               onChange={(e) => setBodyMarkdown(e.target.value)}
               style={{ fontFamily: 'var(--font-mono)', fontSize: '0.88rem', lineHeight: 1.65 }}
@@ -240,31 +315,11 @@ export const BlogEditor: React.FC<BlogEditorProps> = ({ open, initialPost, onClo
           {previewMode !== 'edit' && (
             <div
               className="surface-subtle"
-              style={{ padding: 14, maxHeight: 310, overflowY: 'auto' }}
+              style={{ padding: 14, maxHeight: 300, overflowY: 'auto' }}
             >
               <MarkdownRenderer markdown={bodyMarkdown} />
             </div>
           )}
-        </div>
-
-        {/* Save Buttons */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 10 }}>
-          <button
-            id="blog-save-draft"
-            type="button"
-            className="btn-secondary"
-            onClick={() => handleSave('local-draft')}
-          >
-            <Save size={15} /> ローカル下書きとして保存
-          </button>
-          <button
-            id="blog-save-publish"
-            type="button"
-            className="btn-primary"
-            onClick={() => handleSave('published')}
-          >
-            <Send size={15} /> 公開・同期キューに保存
-          </button>
         </div>
       </div>
     </IOSSheet>

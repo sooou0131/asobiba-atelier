@@ -1,49 +1,23 @@
 import React from 'react';
 import {
-  Atom,
   BookMarked,
   BookOpen,
   Box,
   Circle,
-  Code2,
   Coffee,
-  Compass,
   Download,
   Edit3,
   Flame,
   Gem,
-  Globe,
+  Music,
   Orbit,
-  PenLine,
   Pill,
+  Pin,
   Shapes,
   Sparkles,
   Trash2,
-  Music,
 } from 'lucide-react';
-import type { ContextActionIconKey, PrimitiveKind, StickerKey, SubjectIconKey } from '../../types';
-
-export const SubjectIcon: React.FC<{ iconKey?: SubjectIconKey; size?: number; color?: string }> = ({
-  iconKey = 'book',
-  size = 14,
-  color,
-}) => {
-  const style = color ? { color, flexShrink: 0 } : { flexShrink: 0 };
-  switch (iconKey) {
-    case 'math':
-      return <Compass size={size} style={style} />;
-    case 'globe':
-      return <Globe size={size} style={style} />;
-    case 'code':
-      return <Code2 size={size} style={style} />;
-    case 'atom':
-      return <Atom size={size} style={style} />;
-    case 'pen':
-      return <PenLine size={size} style={style} />;
-    default:
-      return <BookOpen size={size} style={style} />;
-  }
-};
+import type { ContextActionIconKey, PrimitiveKind, StickerKey } from '../../types';
 
 export const StickerIcon: React.FC<{ sticker: StickerKey; size?: number }> = ({
   sticker,
@@ -92,6 +66,8 @@ export const ContextActionIcon: React.FC<{ iconKey?: ContextActionIconKey; size?
       return <Edit3 size={size} />;
     case 'bookmark':
       return <BookMarked size={size} />;
+    case 'pin':
+      return <Pin size={size} />;
     case 'export':
       return <Download size={size} />;
     case 'delete':

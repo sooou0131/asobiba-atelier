@@ -1,21 +1,18 @@
 import { openDB, type IDBPDatabase } from 'idb';
 import type {
+  AuthorProfile,
   BlogPost,
-  CalendarEvent,
   GoogleUserProfile,
-  StudyLog,
-  Subject,
   SyncHistoryEntry,
   SyncOutboxItem,
   SyncSnapshot,
   ThemeConfig,
 } from '../types';
 import {
+  COVER_ILLUSTRATIONS,
+  DEFAULT_AUTHOR_PROFILE,
   DEFAULT_THEME,
-  SEED_EVENTS,
   SEED_POSTS,
-  SEED_STUDY_LOGS,
-  SEED_SUBJECTS,
 } from '../data/seedData';
 
 const DB_NAME = 'asobiba-atelier-db';
@@ -29,15 +26,7 @@ export interface StoredBlob {
   createdAt: string;
 }
 
-type StoreNames =
-  | 'posts'
-  | 'events'
-  | 'studyLogs'
-  | 'subjects'
-  | 'outbox'
-  | 'history'
-  | 'blobs'
-  | 'meta';
+type StoreNames = 'posts' | 'outbox' | 'history' | 'blobs' | 'meta';
 
 let dbPromise: Promise<IDBPDatabase> | null = null;
 
@@ -49,16 +38,7 @@ export async function getDb(): Promise<IDBPDatabase> {
   if (!dbPromise) {
     dbPromise = openDB(DB_NAME, DB_VERSION, {
       upgrade(db) {
-        const stores: StoreNames[] = [
-          'posts',
-          'events',
-          'studyLogs',
-          'subjects',
-          'outbox',
-          'history',
-          'blobs',
-          'meta',
-        ];
+        const stores: StoreNames[] = ['posts', 'outbox', 'history', 'blobs', 'meta'];
         for (const name of stores) {
           if (!db.objectStoreNames.contains(name)) {
             db.createObjectStore(name, { keyPath: name === 'meta' ? 'key' : 'id' });
@@ -81,33 +61,32 @@ export async function getDeviceId(): Promise<string> {
 
 export async function initializeSeedIfEmpty(): Promise<void> {
   const db = await getDb();
-  const initialized = await db.get('meta', 'seeded_v2');
+  const initialized = await db.get('meta', 'seeded_v3');
   if (initialized?.value) return;
 
-  const tx = db.transaction(['posts', 'events', 'studyLogs', 'subjects', 'meta'], 'readwrite');
+  const tx = db.transaction(['posts', 'meta'], 'readwrite');
   for (const post of SEED_POSTS) {
     await tx.objectStore('posts').put(post);
   }
-  for (const evt of SEED_EVENTS) {
-    await tx.objectStore('events').put(evt);
-  }
-  for (const log of SEED_STUDY_LOGS) {
-    await tx.objectStore('studyLogs').put(log);
-  }
-  for (const sub of SEED_SUBJECTS) {
-    await tx.objectStore('subjects').put(sub);
-  }
   await tx.objectStore('meta').put({ key: 'theme', value: DEFAULT_THEME });
-  await tx.objectStore('meta').put({ key: 'seeded_v2', value: true });
+  await tx.objectStore('meta').put({ key: 'authorProfile', value: DEFAULT_AUTHOR_PROFILE });
+  await tx.objectStore('meta').put({ key: 'seeded_v3', value: true });
   await tx.done;
+}
+
+function normalizeLegacyImageUrl(url: string): string {
+  if (url === './illustrations/glass-prism.jpg') return COVER_ILLUSTRATIONS.glassPrism;
+  if (url === './illustrations/study-desk.jpg') return COVER_ILLUSTRATIONS.studyDesk;
+  if (url === './illustrations/night-music.jpg') return COVER_ILLUSTRATIONS.nightMusic;
+  if (url === './illustrations/cafe-terrace.jpg') return COVER_ILLUSTRATIONS.cafeTerrace;
+  if (url === './illustrations/studio-clay.jpg') return COVER_ILLUSTRATIONS.studioClay;
+  return url;
 }
 
 export async function loadAllLocalState(): Promise<{
   posts: BlogPost[];
-  events: CalendarEvent[];
-  studyLogs: StudyLog[];
-  subjects: Subject[];
   theme: ThemeConfig;
+  profile: AuthorProfile;
   outbox: SyncOutboxItem[];
   history: SyncHistoryEntry[];
   user: GoogleUserProfile | null;
@@ -120,25 +99,21 @@ export async function loadAllLocalState(): Promise<{
   const db = await getDb();
   const [
     rawPosts,
-    events,
-    rawLogs,
-    rawSubjects,
     outbox,
     history,
     themeRow,
+    profileRow,
     userRow,
     clientIdRow,
     lastSyncRow,
     lastSnapRow,
     deviceId,
   ] = await Promise.all([
-    db.getAll('posts') as Promise<BlogPost[]>,
-    db.getAll('events') as Promise<CalendarEvent[]>,
-    db.getAll('studyLogs') as Promise<StudyLog[]>,
-    db.getAll('subjects') as Promise<Subject[]>,
+    db.getAll('posts') as Promise<Array<BlogPost & { coverUrl?: string }>>,
     db.getAll('outbox') as Promise<SyncOutboxItem[]>,
     db.getAll('history') as Promise<SyncHistoryEntry[]>,
     db.get('meta', 'theme'),
+    db.get('meta', 'authorProfile'),
     db.get('meta', 'googleUser'),
     db.get('meta', 'googleClientId'),
     db.get('meta', 'lastSyncedAt'),
@@ -156,42 +131,40 @@ export async function loadAllLocalState(): Promise<{
     },
   };
 
+  const savedProfile = (profileRow?.value as AuthorProfile | undefined) ?? DEFAULT_AUTHOR_PROFILE;
+  const mergedProfile: AuthorProfile = {
+    ...DEFAULT_AUTHOR_PROFILE,
+    ...savedProfile,
+    avatarUrl: normalizeLegacyImageUrl(savedProfile.avatarUrl || DEFAULT_AUTHOR_PROFILE.avatarUrl),
+    bannerUrl: normalizeLegacyImageUrl(savedProfile.bannerUrl || DEFAULT_AUTHOR_PROFILE.bannerUrl),
+  };
+
   const stripEmoji = (s: string) => s.replace(/\p{Extended_Pictographic}/gu, '').trim();
 
-  const posts = rawPosts
-    .map((p) => ({
-      ...p,
-      mood: stripEmoji(p.mood) || 'ひらめき',
-      coverUrl:
-        p.coverUrl === './illustrations/glass-prism.jpg'
-          ? SEED_POSTS[0].coverUrl
-          : p.coverUrl === './illustrations/study-desk.jpg'
-            ? SEED_POSTS[1].coverUrl
-            : p.coverUrl === './illustrations/night-music.jpg'
-              ? SEED_POSTS[2].coverUrl
-              : p.coverUrl,
-    }))
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-
-  const subjects = rawSubjects.map((s) => ({
-    ...s,
-    name: stripEmoji(s.name) || s.name,
-    iconKey: s.iconKey ?? 'book',
-  }));
-
-  const studyLogs = rawLogs
-    .map((l) => ({
-      ...l,
-      moodLabel: stripEmoji(l.moodLabel || '') || '集中',
-    }))
-    .sort((a, b) => b.date.localeCompare(a.date));
+  const posts: BlogPost[] = rawPosts
+    .map((p) => {
+      const imgs =
+        Array.isArray(p.images) && p.images.length > 0
+          ? p.images.map((im) => ({ ...im, url: normalizeLegacyImageUrl(im.url) }))
+          : p.coverUrl
+            ? [{ id: `${p.id}-img`, url: normalizeLegacyImageUrl(p.coverUrl) }]
+            : [];
+      return {
+        ...p,
+        mood: stripEmoji(p.mood || '') || 'ひらめき',
+        images: imgs,
+        replies: Array.isArray(p.replies) ? p.replies : [],
+      };
+    })
+    .sort((a, b) => {
+      if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+      return b.updatedAt.localeCompare(a.updatedAt);
+    });
 
   return {
     posts,
-    events: events.sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`)),
-    studyLogs,
-    subjects,
     theme: mergedTheme,
+    profile: mergedProfile,
     outbox: outbox.sort((a, b) => b.timestamp.localeCompare(a.timestamp)),
     history: history.sort((a, b) => b.timestamp.localeCompare(a.timestamp)),
     user: (userRow?.value as GoogleUserProfile | undefined) ?? null,
@@ -202,12 +175,9 @@ export async function loadAllLocalState(): Promise<{
   };
 }
 
-export async function putEntity(
-  store: 'posts' | 'events' | 'studyLogs' | 'subjects',
-  entity: BlogPost | CalendarEvent | StudyLog | Subject
-): Promise<void> {
+export async function putPost(post: BlogPost): Promise<void> {
   const db = await getDb();
-  await db.put(store, entity);
+  await db.put('posts', post);
 }
 
 export async function putMeta(key: string, value: unknown): Promise<void> {
@@ -242,71 +212,15 @@ export async function loadBlobData(id: string): Promise<StoredBlob | undefined> 
 
 export async function replaceAllSyncedData(snapshot: SyncSnapshot): Promise<void> {
   const db = await getDb();
-  const tx = db.transaction(['posts', 'events', 'studyLogs', 'subjects', 'meta'], 'readwrite');
+  const tx = db.transaction(['posts', 'meta'], 'readwrite');
   await tx.objectStore('posts').clear();
   for (const p of snapshot.posts) await tx.objectStore('posts').put(p);
-
-  await tx.objectStore('events').clear();
-  for (const e of snapshot.events) await tx.objectStore('events').put(e);
-
-  await tx.objectStore('studyLogs').clear();
-  for (const l of snapshot.studyLogs) await tx.objectStore('studyLogs').put(l);
-
-  await tx.objectStore('subjects').clear();
-  for (const s of snapshot.subjects) await tx.objectStore('subjects').put(s);
 
   if (snapshot.theme) {
     await tx.objectStore('meta').put({ key: 'theme', value: snapshot.theme });
   }
+  if (snapshot.profile) {
+    await tx.objectStore('meta').put({ key: 'authorProfile', value: snapshot.profile });
+  }
   await tx.done;
-}
-
-export function exportCalendarToICS(
-  events: CalendarEvent[],
-  studyLogs: StudyLog[],
-  subjects: Subject[]
-): string {
-  const subjectMap = new Map(subjects.map((s) => [s.id, s]));
-  const escapeICS = (val: string) =>
-    val.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
-
-  const lines: string[] = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//sooou`s vlog//Calendar & Study Log//JA',
-    'CALSCALE:GREGORIAN',
-    'X-WR-CALNAME:sooou`s vlog 勉強＆予定',
-  ];
-
-  for (const evt of events.filter((e) => !e.deletedAt)) {
-    const compactDate = evt.date.replace(/-/g, '');
-    const st = evt.startTime.replace(':', '') + '00';
-    const et = evt.endTime.replace(':', '') + '00';
-    lines.push(
-      'BEGIN:VEVENT',
-      `UID:${evt.id}@sooous-vlog`,
-      `DTSTART:${compactDate}T${st}`,
-      `DTEND:${compactDate}T${et}`,
-      `SUMMARY:${escapeICS(evt.title)}`,
-      `DESCRIPTION:${escapeICS(evt.notes || 'sooou`s vlog 予定')}`,
-      'END:VEVENT'
-    );
-  }
-
-  for (const log of studyLogs.filter((l) => !l.deletedAt)) {
-    const compactDate = log.date.replace(/-/g, '');
-    const sub = subjectMap.get(log.subjectId);
-    const title = `【勉強 ${log.durationMinutes}分】${sub ? sub.name : '自習'}`;
-    lines.push(
-      'BEGIN:VEVENT',
-      `UID:${log.id}@asobiba-atelier`,
-      `DTSTART;VALUE=DATE:${compactDate}`,
-      `SUMMARY:${escapeICS(title)}`,
-      `DESCRIPTION:${escapeICS(log.note || '')}`,
-      'END:VEVENT'
-    );
-  }
-
-  lines.push('END:VCALENDAR');
-  return lines.join('\r\n');
 }

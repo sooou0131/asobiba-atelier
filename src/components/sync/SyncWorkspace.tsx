@@ -35,18 +35,17 @@ export const SyncWorkspace: React.FC = () => {
     refreshWeather,
     triggerConflictSimulation,
     posts,
-    studyLogs,
-    events,
+    allMediaItems,
   } = useApp();
 
   const [clientIdInput, setClientIdInput] = useState(googleClientId);
   const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
 
   const localFeatureList = [
-    { name: 'ブログ執筆・Markdown・リアクション', ready: 'ローカル動作中 (IndexedDB)' },
-    { name: '勉強カレンダー・週間/月間予定・タイマー', ready: 'ローカル動作中 (IndexedDB)' },
-    { name: '3Dモデリング・モーション・リキッドグラス', ready: 'ローカル動作中 (WebGL / CSS)' },
-    { name: '写真・.glbモデル添付 / JSON・.ics書き出し', ready: 'ローカル動作中 (オフライン対応)' },
+    { name: 'Twitter風ブログ投稿・Markdown・リアクション', ready: 'ローカル動作中 (IndexedDB)' },
+    { name: '複数枚フォトモザイク・メディア一気見・ライトボックス', ready: 'ローカル動作中 (IndexedDB)' },
+    { name: 'カスタムアイコン作成・3Dモデリング・リキッドグラス', ready: 'ローカル動作中 (WebGL / Canvas)' },
+    { name: '画像・.glbモデル添付 / JSON・HTML書き出し', ready: 'ローカル動作中 (オフライン対応)' },
   ];
 
   const onlineFeatureList = [
@@ -56,7 +55,7 @@ export const SyncWorkspace: React.FC = () => {
       ok: effectiveOnline && Boolean(user),
     },
     {
-      name: 'オンライン天気＆デスク環境カード (Open-Meteo)',
+      name: 'オンライン天気カード (Open-Meteo)',
       state: effectiveOnline ? 'ライブ取得可能' : weather ? 'オフラインキャッシュ表示中' : '要オンライン',
       ok: effectiveOnline,
     },
@@ -123,7 +122,7 @@ export const SyncWorkspace: React.FC = () => {
             未同期キュー: {outbox.length}件
           </span>
           <span className="pill-badge">
-            ローカル保存: 記事 {posts.filter((p) => !p.deletedAt).length} / 勉強 {studyLogs.filter((l) => !l.deletedAt).length} / 予定 {events.filter((e) => !e.deletedAt).length}
+            ローカル保存: ポスト {posts.filter((p) => !p.deletedAt).length} / 画像 {allMediaItems.length}枚
           </span>
         </div>
 
@@ -133,7 +132,7 @@ export const SyncWorkspace: React.FC = () => {
       </div>
 
       {/* Explicit Local vs Online Capability Split */}
-      <div className="split-grid-2" style={{ marginBottom: 'var(--space-gap)' }}>
+      <div className="twitter-shell-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', marginBottom: 'var(--space-gap)' }}>
         <div className="surface-card" style={{ padding: 'var(--space-card)', display: 'flex', flexDirection: 'column', gap: 10 }}>
           <strong style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: '1rem' }}>
             <HardDrive size={17} style={{ color: 'var(--accent)' }} />
@@ -211,7 +210,7 @@ export const SyncWorkspace: React.FC = () => {
       </div>
 
       {/* Google Account Connection & Bidirectional Sync Panel */}
-      <div className="split-grid-2" style={{ marginBottom: 'var(--space-gap)' }}>
+      <div className="twitter-shell-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', marginBottom: 'var(--space-gap)' }}>
         <div className="surface-card" style={{ padding: 'var(--space-card)', display: 'flex', flexDirection: 'column', gap: 12 }}>
           <strong style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: '1rem' }}>
             <ShieldCheck size={17} style={{ color: 'var(--accent)' }} />
@@ -375,7 +374,6 @@ export const SyncWorkspace: React.FC = () => {
         </div>
       </div>
 
-      {/* Smartphone Chrome PWA & PC Electron App Install Hub */}
       <AppInstallHub />
 
       <ConflictModal />

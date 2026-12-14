@@ -9,13 +9,12 @@ import React, {
 } from 'react';
 import type {
   AppTab,
+  AuthorProfile,
   BlogPost,
-  CalendarEvent,
   ContextMenuTarget,
   GoogleUserProfile,
+  LightboxImageItem,
   StickerKey,
-  StudyLog,
-  Subject,
   SyncConflict,
   SyncHistoryEntry,
   SyncOutboxItem,
@@ -25,20 +24,17 @@ import type {
   WeatherAtmosphere,
 } from '../types';
 import {
+  DEFAULT_AUTHOR_PROFILE,
   DEFAULT_THEME,
-  SEED_EVENTS,
   SEED_POSTS,
-  SEED_STUDY_LOGS,
-  SEED_SUBJECTS,
-  formatDateISO,
 } from '../data/seedData';
 import {
   appendSyncHistory,
   clearOutbox,
   enqueueOutbox,
   loadAllLocalState,
-  putEntity,
   putMeta,
+  putPost,
   replaceAllSyncedData,
 } from '../storage/localDb';
 import { applyConflictResolution, mergeSnapshots } from '../sync/syncEngine';
@@ -64,12 +60,11 @@ export interface ToastMessage {
   tone: 'info' | 'success' | 'warning';
 }
 
-export interface StudyTimerState {
-  mode: 'pomodoro-25' | 'pomodoro-50' | 'stopwatch';
-  running: boolean;
-  elapsedSeconds: number;
-  targetSeconds: number;
-  subjectId: string;
+export interface LightboxState {
+  open: boolean;
+  scope: 'all' | 'post';
+  postId: string | null;
+  index: number;
 }
 
 interface BeforeInstallPromptEvent extends Event {
@@ -82,10 +77,9 @@ interface AppContextValue {
   activeTab: AppTab;
   setActiveTab: (tab: AppTab) => void;
   posts: BlogPost[];
-  events: CalendarEvent[];
-  studyLogs: StudyLog[];
-  subjects: Subject[];
+  allMediaItems: LightboxImageItem[];
   theme: ThemeConfig;
+  authorProfile: AuthorProfile;
   outbox: SyncOutboxItem[];
   history: SyncHistoryEntry[];
   conflicts: SyncConflict[];
@@ -104,36 +98,34 @@ interface AppContextValue {
   setControlCenterOpen: (open: boolean) => void;
   islandExpanded: boolean;
   setIslandExpanded: (open: boolean) => void;
+  avatarEditorOpen: boolean;
+  setAvatarEditorOpen: (open: boolean) => void;
+  composeOpen: boolean;
+  setComposeOpen: (open: boolean) => void;
+  lightbox: LightboxState;
+  openLightbox: (scope: 'all' | 'post', index?: number, postId?: string | null) => void;
+  closeLightbox: () => void;
+  setLightboxIndex: (idx: number) => void;
+  setLightboxScope: (scope: 'all' | 'post') => void;
   contextMenu: ContextMenuTarget | null;
   setContextMenu: (menu: ContextMenuTarget | null) => void;
   sheetOpenCount: number;
   registerSheetOpen: (open: boolean) => void;
   toasts: ToastMessage[];
   pushToast: (text: string, tone?: ToastMessage['tone']) => void;
-  // Theme actions
+  // Theme & Profile actions
   updateTheme: (patch: Partial<ThemeConfig>) => void;
   toggleLiquidGlass: () => void;
   resetTheme: () => void;
+  updateAuthorProfile: (patch: Partial<AuthorProfile>) => void;
   // Blog actions
   savePost: (post: Omit<BlogPost, 'revision'> & { revision?: number }) => void;
   deletePost: (postId: string) => void;
   reactToPost: (postId: string, sticker: StickerKey) => void;
   togglePostBookmark: (postId: string) => void;
-  // Calendar & Study actions
-  saveEvent: (evt: Omit<CalendarEvent, 'revision'> & { revision?: number }) => void;
-  deleteEvent: (eventId: string) => void;
-  toggleEventComplete: (eventId: string) => void;
-  moveEventDate: (eventId: string, newDate: string) => void;
-  addStudyLog: (log: Omit<StudyLog, 'id' | 'createdAt' | 'updatedAt' | 'revision'>) => void;
-  deleteStudyLog: (logId: string) => void;
-  addSubject: (sub: Omit<Subject, 'id' | 'updatedAt'>) => void;
-  // Study Timer + Sound
-  timer: StudyTimerState;
-  setTimerMode: (mode: StudyTimerState['mode']) => void;
-  setTimerSubject: (subjectId: string) => void;
-  toggleTimerRunning: () => void;
-  resetTimer: () => void;
-  saveTimerToCalendar: () => void;
+  togglePinPost: (postId: string) => void;
+  addReplyToPost: (postId: string, body: string) => void;
+  // Sound
   playSound: (kind: 'tap' | 'pop' | 'toggleOn' | 'toggleOff' | 'chime' | 'sticker') => void;
   ambientPlaying: boolean;
   toggleAmbient: () => void;
@@ -159,17 +151,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [activeTab, setActiveTabState] = useState<AppTab>(() => {
     if (typeof window === 'undefined') return 'blog';
     const param = new URLSearchParams(window.location.search).get('tab');
-    if (param === 'blog' || param === 'calendar' || param === 'studio' || param === 'sync') {
+    if (param === 'blog' || param === 'studio' || param === 'sync') {
       return param;
     }
     return 'blog';
   });
 
   const [posts, setPosts] = useState<BlogPost[]>(SEED_POSTS);
-  const [events, setEvents] = useState<CalendarEvent[]>(SEED_EVENTS);
-  const [studyLogs, setStudyLogs] = useState<StudyLog[]>(SEED_STUDY_LOGS);
-  const [subjects, setSubjects] = useState<Subject[]>(SEED_SUBJECTS);
   const [theme, setTheme] = useState<ThemeConfig>(DEFAULT_THEME);
+  const [authorProfile, setAuthorProfile] = useState<AuthorProfile>(DEFAULT_AUTHOR_PROFILE);
   const [outbox, setOutbox] = useState<SyncOutboxItem[]>([]);
   const [history, setHistory] = useState<SyncHistoryEntry[]>([]);
   const [conflicts, setConflicts] = useState<SyncConflict[]>([]);
@@ -189,6 +179,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [weather, setWeather] = useState<WeatherAtmosphere | null>(null);
   const [controlCenterOpen, setControlCenterOpen] = useState(false);
   const [islandExpanded, setIslandExpanded] = useState(false);
+  const [avatarEditorOpen, setAvatarEditorOpen] = useState(false);
+  const [composeOpen, setComposeOpen] = useState(false);
+  const [lightbox, setLightbox] = useState<LightboxState>({
+    open: false,
+    scope: 'all',
+    postId: null,
+    index: 0,
+  });
+
   const [contextMenu, setContextMenu] = useState<ContextMenuTarget | null>(null);
   const [sheetOpenCount, setSheetOpenCount] = useState(0);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -196,14 +195,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [deferredInstallPrompt, setDeferredInstallPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [isStandalonePWA, setIsStandalonePWA] = useState(false);
-
-  const [timer, setTimer] = useState<StudyTimerState>({
-    mode: 'pomodoro-25',
-    running: false,
-    elapsedSeconds: 0,
-    targetSeconds: 25 * 60,
-    subjectId: 'sub-code',
-  });
 
   const { playSound, ambientPlaying, toggleAmbient } = useSoundEffects(theme.soundEffectsEnabled);
 
@@ -224,26 +215,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [playSound]
   );
 
-  // Initial Load from IndexedDB
+  // Hydrate IndexedDB on mount
   useEffect(() => {
     let active = true;
     loadAllLocalState()
       .then((state) => {
         if (!active) return;
         setPosts(state.posts);
-        setEvents(state.events);
-        setStudyLogs(state.studyLogs);
-        setSubjects(state.subjects);
         setTheme(state.theme);
+        setAuthorProfile(state.profile);
         setOutbox(state.outbox);
         setHistory(state.history);
         setUser(state.user);
         setGoogleClientIdState(state.googleClientId);
         setLastSyncedAt(state.lastSyncedAt);
         setDeviceId(state.deviceId);
-        if (state.subjects[0]) {
-          setTimer((t) => ({ ...t, subjectId: state.subjects[0].id }));
-        }
         setReady(true);
       })
       .catch((err) => {
@@ -311,7 +297,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       root.style.removeProperty('--accent-s');
     }
 
-    // Custom CSS sandbox
     let styleEl = document.getElementById('asobiba-user-custom-css') as HTMLStyleElement | null;
     if (!styleEl) {
       styleEl = document.createElement('style');
@@ -320,35 +305,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     styleEl.textContent = theme.customCss || '';
 
-    // Desktop native Liquid Glass bridge
     if (window.asobibaDesktop?.isDesktop) {
       void window.asobibaDesktop.setLiquidGlass(theme.liquidGlass, theme.glassPolarity);
     }
   }, [theme, sheetOpenCount]);
-
-  // Study Timer tick
-  useEffect(() => {
-    if (!timer.running) return;
-    const id = window.setInterval(() => {
-      setTimer((prev) => {
-        if (!prev.running) return prev;
-        const nextSec = prev.elapsedSeconds + 1;
-        if (prev.mode !== 'stopwatch' && nextSec >= prev.targetSeconds) {
-          playSound('chime');
-          if (window.asobibaDesktop?.isDesktop) {
-            void window.asobibaDesktop.notify(
-              'sooou`s vlog：集中タイマー完了',
-              'おつかれさま。カレンダーに勉強記録を残しましょう。'
-            );
-          }
-          pushToast('集中タイマー完了！「カレンダーに記録」から保存できます', 'success');
-          return { ...prev, elapsedSeconds: prev.targetSeconds, running: false };
-        }
-        return { ...prev, elapsedSeconds: nextSec };
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [timer.running, playSound, pushToast]);
 
   const registerSheetOpen = useCallback((open: boolean) => {
     setSheetOpenCount((c) => Math.max(0, c + (open ? 1 : -1)));
@@ -375,16 +335,52 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     []
   );
 
-  // Theme mutations
+  const allMediaItems = useMemo<LightboxImageItem[]>(() => {
+    const items: LightboxImageItem[] = [];
+    for (const post of posts) {
+      if (post.deletedAt) continue;
+      for (const img of post.images ?? []) {
+        items.push({
+          id: `${post.id}:${img.id}`,
+          url: img.url,
+          caption: img.caption || post.title,
+          postId: post.id,
+          postTitle: post.title,
+          postCreatedAt: post.createdAt,
+        });
+      }
+    }
+    return items;
+  }, [posts]);
+
+  const openLightbox = useCallback(
+    (scope: 'all' | 'post', index = 0, postId: string | null = null) => {
+      playSound('tap');
+      setLightbox({ open: true, scope, postId, index });
+    },
+    [playSound]
+  );
+
+  const closeLightbox = useCallback(() => {
+    setLightbox((prev) => ({ ...prev, open: false }));
+  }, []);
+
+  const setLightboxIndex = useCallback((index: number) => {
+    setLightbox((prev) => ({ ...prev, index }));
+  }, []);
+
+  const setLightboxScope = useCallback((scope: 'all' | 'post') => {
+    setLightbox((prev) => ({ ...prev, scope, index: 0 }));
+  }, []);
+
+  // Theme & Profile mutations
   const updateTheme = useCallback(
     (patch: Partial<ThemeConfig>) => {
       setTheme((prev) => {
         const next: ThemeConfig = {
           ...prev,
           ...patch,
-          scene3d: patch.scene3d
-            ? { ...prev.scene3d, ...patch.scene3d }
-            : prev.scene3d,
+          scene3d: patch.scene3d ? { ...prev.scene3d, ...patch.scene3d } : prev.scene3d,
           updatedAt: new Date().toISOString(),
         };
         void putMeta('theme', next);
@@ -418,6 +414,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     pushToast('見た目・3D設定をデフォルトに戻しました', 'info');
   }, [pushToast, recordOutbox]);
 
+  const updateAuthorProfile = useCallback(
+    (patch: Partial<AuthorProfile>) => {
+      setAuthorProfile((prev) => {
+        const next: AuthorProfile = {
+          ...prev,
+          ...patch,
+          updatedAt: new Date().toISOString(),
+        };
+        void putMeta('authorProfile', next);
+        void recordOutbox('profile', 'author-profile', 'upsert', `アイコン・プロフィール更新: ${next.displayName}`);
+        return next;
+      });
+      playSound('pop');
+      pushToast('アイコン・プロフィールを更新しました', 'success');
+    },
+    [playSound, pushToast, recordOutbox]
+  );
+
   // Blog mutations
   const savePost = useCallback(
     (incoming: Omit<BlogPost, 'revision'> & { revision?: number }) => {
@@ -428,16 +442,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const existing = prev.find((p) => p.id === incoming.id);
         const saved: BlogPost = {
           ...incoming,
+          images: incoming.images ?? [],
+          replies: incoming.replies ?? existing?.replies ?? [],
           readingMinutes,
           updatedAt: nowIso,
           revision: (existing?.revision ?? incoming.revision ?? 0) + 1,
         };
-        void putEntity('posts', saved);
-        void recordOutbox('post', saved.id, 'upsert', `記事保存: ${saved.title}`);
-        return [saved, ...prev.filter((p) => p.id !== saved.id)];
+        void putPost(saved);
+        void recordOutbox('post', saved.id, 'upsert', `ポスト保存: ${saved.title}`);
+        const rest = prev.filter((p) => p.id !== saved.id);
+        return [saved, ...rest].sort((a, b) => {
+          if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+          return b.updatedAt.localeCompare(a.updatedAt);
+        });
       });
       playSound('pop');
-      pushToast(`「${incoming.title}」をローカルに保存しました`, 'success');
+      pushToast(`「${incoming.title}」を投稿しました`, 'success');
     },
     [playSound, pushToast, recordOutbox]
   );
@@ -454,12 +474,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             updatedAt: nowIso,
             revision: p.revision + 1,
           };
-          void putEntity('posts', tomb);
-          void recordOutbox('post', p.id, 'delete', `記事削除: ${p.title}`);
+          void putPost(tomb);
+          void recordOutbox('post', p.id, 'delete', `ポスト削除: ${p.title}`);
           return tomb;
         })
       );
-      pushToast('記事をゴミ箱（同期削除）へ移動しました', 'info');
+      pushToast('ポストを削除しました', 'info');
     },
     [pushToast, recordOutbox]
   );
@@ -480,8 +500,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             updatedAt: nowIso,
             revision: p.revision + 1,
           };
-          void putEntity('posts', next);
-          void recordOutbox('post', next.id, 'upsert', `リアクション追加: ${p.title}`);
+          void putPost(next);
+          void recordOutbox('post', next.id, 'upsert', `リアクション: ${p.title}`);
           return next;
         })
       );
@@ -502,8 +522,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             updatedAt: nowIso,
             revision: p.revision + 1,
           };
-          void putEntity('posts', next);
-          void recordOutbox('post', next.id, 'upsert', `ブックマーク変更: ${p.title}`);
+          void putPost(next);
+          void recordOutbox('post', next.id, 'upsert', `ブックマーク切替: ${p.title}`);
           return next;
         })
       );
@@ -511,211 +531,71 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [playSound, recordOutbox]
   );
 
-  // Calendar Event & Study Log mutations
-  const saveEvent = useCallback(
-    (incoming: Omit<CalendarEvent, 'revision'> & { revision?: number }) => {
-      const nowIso = new Date().toISOString();
-      setEvents((prev) => {
-        const existing = prev.find((e) => e.id === incoming.id);
-        const saved: CalendarEvent = {
-          ...incoming,
-          updatedAt: nowIso,
-          revision: (existing?.revision ?? incoming.revision ?? 0) + 1,
-        };
-        void putEntity('events', saved);
-        void recordOutbox('event', saved.id, 'upsert', `予定: ${saved.title}`);
-        return [saved, ...prev.filter((e) => e.id !== saved.id)].sort((a, b) =>
-          `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`)
-        );
-      });
-      playSound('pop');
-      pushToast(`予定「${incoming.title}」を保存しました`, 'success');
-    },
-    [playSound, pushToast, recordOutbox]
-  );
-
-  const deleteEvent = useCallback(
-    (eventId: string) => {
-      const nowIso = new Date().toISOString();
-      setEvents((prev) =>
-        prev.map((e) => {
-          if (e.id !== eventId) return e;
-          const tomb: CalendarEvent = {
-            ...e,
-            deletedAt: nowIso,
-            updatedAt: nowIso,
-            revision: e.revision + 1,
-          };
-          void putEntity('events', tomb);
-          void recordOutbox('event', e.id, 'delete', `予定削除: ${e.title}`);
-          return tomb;
-        })
-      );
-    },
-    [recordOutbox]
-  );
-
-  const toggleEventComplete = useCallback(
-    (eventId: string) => {
+  const togglePinPost = useCallback(
+    (postId: string) => {
       playSound('pop');
       const nowIso = new Date().toISOString();
-      setEvents((prev) =>
-        prev.map((e) => {
-          if (e.id !== eventId) return e;
-          const next: CalendarEvent = {
-            ...e,
-            completed: !e.completed,
-            updatedAt: nowIso,
-            revision: e.revision + 1,
-          };
-          void putEntity('events', next);
-          void recordOutbox('event', next.id, 'upsert', `予定完了切替: ${e.title}`);
-          return next;
-        })
+      setPosts((prev) =>
+        prev
+          .map((p) => {
+            if (p.id !== postId) return p;
+            const next: BlogPost = {
+              ...p,
+              pinned: !p.pinned,
+              updatedAt: nowIso,
+              revision: p.revision + 1,
+            };
+            void putPost(next);
+            void recordOutbox('post', next.id, 'upsert', `固定切替: ${p.title}`);
+            return next;
+          })
+          .sort((a, b) => {
+            if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+            return b.updatedAt.localeCompare(a.updatedAt);
+          })
       );
     },
     [playSound, recordOutbox]
   );
 
-  const moveEventDate = useCallback(
-    (eventId: string, newDate: string) => {
+  const addReplyToPost = useCallback(
+    (postId: string, body: string) => {
+      const clean = body.trim();
+      if (!clean) return;
       playSound('pop');
       const nowIso = new Date().toISOString();
-      setEvents((prev) =>
-        prev.map((e) => {
-          if (e.id !== eventId) return e;
-          const next: CalendarEvent = {
-            ...e,
-            date: newDate,
+      setPosts((prev) =>
+        prev.map((p) => {
+          if (p.id !== postId) return p;
+          const next: BlogPost = {
+            ...p,
+            replies: [
+              ...p.replies,
+              { id: `rep-${Date.now().toString(36)}`, body: clean, createdAt: nowIso },
+            ],
             updatedAt: nowIso,
-            revision: e.revision + 1,
+            revision: p.revision + 1,
           };
-          void putEntity('events', next);
-          void recordOutbox('event', next.id, 'upsert', `予定移動(${newDate}): ${e.title}`);
+          void putPost(next);
+          void recordOutbox('post', next.id, 'upsert', `返信追加: ${p.title}`);
           return next;
         })
       );
-      pushToast(`${newDate} に予定を移動しました`, 'info');
+      pushToast('スレッド返信を追加しました', 'success');
     },
     [playSound, pushToast, recordOutbox]
   );
 
-  const addStudyLog = useCallback(
-    (incoming: Omit<StudyLog, 'id' | 'createdAt' | 'updatedAt' | 'revision'>) => {
-      const nowIso = new Date().toISOString();
-      const created: StudyLog = {
-        ...incoming,
-        id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-        revision: 1,
-      };
-      setStudyLogs((prev) => [created, ...prev]);
-      void putEntity('studyLogs', created);
-      void recordOutbox(
-        'studyLog',
-        created.id,
-        'upsert',
-        `勉強 ${created.durationMinutes}分 (${created.date})`
-      );
-      playSound('sticker');
-      pushToast(`勉強記録 +${created.durationMinutes}分 を保存しました`, 'success');
-    },
-    [playSound, pushToast, recordOutbox]
-  );
-
-  const deleteStudyLog = useCallback(
-    (logId: string) => {
-      const nowIso = new Date().toISOString();
-      setStudyLogs((prev) =>
-        prev.map((l) => {
-          if (l.id !== logId) return l;
-          const tomb: StudyLog = {
-            ...l,
-            deletedAt: nowIso,
-            updatedAt: nowIso,
-            revision: l.revision + 1,
-          };
-          void putEntity('studyLogs', tomb);
-          void recordOutbox('studyLog', l.id, 'delete', `勉強記録削除 (${l.date})`);
-          return tomb;
-        })
-      );
-    },
-    [recordOutbox]
-  );
-
-  const addSubject = useCallback(
-    (sub: Omit<Subject, 'id' | 'updatedAt'>) => {
-      const created: Subject = {
-        ...sub,
-        id: `sub-${Date.now().toString(36)}`,
-        updatedAt: new Date().toISOString(),
-      };
-      setSubjects((prev) => [...prev, created]);
-      void putEntity('subjects', created);
-      void recordOutbox('subject', created.id, 'upsert', `科目追加: ${created.name}`);
-      pushToast(`科目「${created.name}」を追加しました`, 'success');
-    },
-    [pushToast, recordOutbox]
-  );
-
-  // Study Timer Controls
-  const setTimerMode = useCallback((mode: StudyTimerState['mode']) => {
-    const targetSeconds =
-      mode === 'pomodoro-25' ? 25 * 60 : mode === 'pomodoro-50' ? 50 * 60 : 60 * 60;
-    setTimer((prev) => ({
-      ...prev,
-      mode,
-      running: false,
-      elapsedSeconds: 0,
-      targetSeconds,
-    }));
-  }, []);
-
-  const setTimerSubject = useCallback((subjectId: string) => {
-    setTimer((prev) => ({ ...prev, subjectId }));
-  }, []);
-
-  const toggleTimerRunning = useCallback(() => {
-    setTimer((prev) => {
-      const nextRun = !prev.running;
-      playSound(nextRun ? 'toggleOn' : 'toggleOff');
-      return { ...prev, running: nextRun };
-    });
-  }, [playSound]);
-
-  const resetTimer = useCallback(() => {
-    setTimer((prev) => ({ ...prev, running: false, elapsedSeconds: 0 }));
-  }, []);
-
-  const saveTimerToCalendar = useCallback(() => {
-    const mins = Math.max(1, Math.round(timer.elapsedSeconds / 60));
-    addStudyLog({
-      date: formatDateISO(new Date()),
-      subjectId: timer.subjectId,
-      durationMinutes: mins,
-      focusScore: mins >= 25 ? 5 : 4,
-      moodLabel: 'タイマー集中',
-      note: '集中タイマーからワンタップ記録',
-      source: 'timer',
-    });
-    setTimer((prev) => ({ ...prev, running: false, elapsedSeconds: 0 }));
-  }, [addStudyLog, timer.elapsedSeconds, timer.subjectId]);
-
-  // Snapshot builder
   const buildLocalSnapshot = useCallback(
     (): SyncSnapshot => ({
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       deviceId,
       posts,
-      events,
-      studyLogs,
-      subjects,
       theme,
+      profile: authorProfile,
     }),
-    [deviceId, events, posts, studyLogs, subjects, theme]
+    [authorProfile, deviceId, posts, theme]
   );
 
   // Online Weather
@@ -727,7 +607,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const fresh = await fetchOnlineWeather();
       setWeather(fresh);
-      pushToast('オンライン天気と空気感を更新しました', 'info');
+      pushToast('オンライン天気を更新しました', 'info');
     } catch {
       pushToast('天気情報の取得に失敗しました', 'warning');
     }
@@ -741,13 +621,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [ready, effectiveOnline, weather]);
 
-  // Google Client ID setter
   const setGoogleClientId = useCallback((id: string) => {
     setGoogleClientIdState(id);
     void putMeta('googleClientId', id);
   }, []);
 
-  // Bidirectional Cloud Sync
   const syncNow = useCallback(async () => {
     if (!user) {
       pushToast('先に同期タブでGoogleアカウント（またはデモアカウント）を連携してください', 'warning');
@@ -793,10 +671,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       await replaceAllSyncedData(mergeResult.merged);
       setPosts(mergeResult.merged.posts);
-      setEvents(mergeResult.merged.events);
-      setStudyLogs(mergeResult.merged.studyLogs);
-      setSubjects(mergeResult.merged.subjects);
       setTheme(mergeResult.merged.theme);
+      if (mergeResult.merged.profile) {
+        setAuthorProfile(mergeResult.merged.profile);
+      }
 
       if (provider === 'google-drive' && googleToken) {
         await writeGoogleDriveSnapshot(googleToken, mergeResult.merged);
@@ -834,7 +712,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [buildLocalSnapshot, effectiveOnline, googleClientId, lastSyncedAt, outbox, playSound, pushToast, user]);
 
-  // Auto-sync when returning online with connected user and pending outbox
   const prevEffectiveOnline = useRef(effectiveOnline);
   useEffect(() => {
     if (!prevEffectiveOnline.current && effectiveOnline && user && outbox.length > 0) {
@@ -848,7 +725,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setUser(profile);
     await putMeta('googleUser', profile);
     playSound('toggleOn');
-    pushToast('デモGoogleアカウントで連携しました！双方向同期を試せます', 'success');
+    pushToast('デモGoogleアカウントで連携しました', 'success');
   }, [playSound, pushToast]);
 
   const connectGoogleOAuth = useCallback(
@@ -879,7 +756,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setConflicts([]);
     void putMeta('googleUser', null);
     playSound('toggleOff');
-    pushToast('Googleアカウント連携を解除しました（ローカルデータは安全に保持されます）', 'info');
+    pushToast('Googleアカウント連携を解除しました（ローカルデータは保持されます）', 'info');
   }, [playSound, pushToast]);
 
   const resolveSyncConflict = useCallback(
@@ -890,10 +767,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const updatedSnap = applyConflictResolution(buildLocalSnapshot(), target, choice);
       await replaceAllSyncedData(updatedSnap);
       setPosts(updatedSnap.posts);
-      setEvents(updatedSnap.events);
-      setStudyLogs(updatedSnap.studyLogs);
-      setSubjects(updatedSnap.subjects);
       setTheme(updatedSnap.theme);
+      if (updatedSnap.profile) setAuthorProfile(updatedSnap.profile);
 
       const remaining = conflicts.filter((c) => c.id !== conflictId);
       setConflicts(remaining);
@@ -910,7 +785,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const syncedIso = new Date().toISOString();
         setLastSyncedAt(syncedIso);
         await putMeta('lastSyncedAt', syncedIso);
-        pushToast('すべての競合を解決し、クラウドと一致させました！', 'success');
+        pushToast('すべての競合を解決し、クラウドと一致させました', 'success');
       }
     },
     [buildLocalSnapshot, conflicts, effectiveOnline, pushToast, user]
@@ -930,21 +805,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updatedAt: new Date().toISOString(),
         revision: first.revision + 1,
       };
-      await putEntity('posts', editedLocal);
+      await putPost(editedLocal);
       setPosts((prev) => [editedLocal, ...prev.filter((p) => p.id !== editedLocal.id)]);
-      await recordOutbox('post', editedLocal.id, 'upsert', `記事ローカル編集: ${editedLocal.title}`);
+      await recordOutbox('post', editedLocal.id, 'upsert', `ローカル編集: ${editedLocal.title}`);
     }
-    pushToast('別端末(iPad)での同時編集をクラウドに作成しました。「今すぐ同期」を押すと競合解決を体験できます', 'info');
+    pushToast('別端末での同時編集をクラウドに作成しました。「今すぐ双方向同期」で競合解決を確認できます', 'info');
   }, [buildLocalSnapshot, connectDemoGoogle, pushToast, recordOutbox, user]);
 
   const importSnapshotJson = useCallback(
     async (snapshot: SyncSnapshot) => {
       await replaceAllSyncedData(snapshot);
       setPosts(snapshot.posts);
-      setEvents(snapshot.events);
-      setStudyLogs(snapshot.studyLogs);
-      setSubjects(snapshot.subjects);
       setTheme({ ...DEFAULT_THEME, ...snapshot.theme });
+      if (snapshot.profile) setAuthorProfile({ ...DEFAULT_AUTHOR_PROFILE, ...snapshot.profile });
       pushToast('JSONバックアップからローカルデータを復元しました', 'success');
     },
     [pushToast]
@@ -956,7 +829,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const { outcome } = await deferredInstallPrompt.userChoice;
     if (outcome === 'accepted') {
       setDeferredInstallPrompt(null);
-      pushToast('ホーム画面／アプリとしてインストールしました！', 'success');
+      pushToast('ホーム画面／アプリとしてインストールしました', 'success');
       return true;
     }
     return false;
@@ -976,10 +849,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     activeTab,
     setActiveTab,
     posts,
-    events,
-    studyLogs,
-    subjects,
+    allMediaItems,
     theme,
+    authorProfile,
     outbox,
     history,
     conflicts,
@@ -998,6 +870,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setControlCenterOpen,
     islandExpanded,
     setIslandExpanded,
+    avatarEditorOpen,
+    setAvatarEditorOpen,
+    composeOpen,
+    setComposeOpen,
+    lightbox,
+    openLightbox,
+    closeLightbox,
+    setLightboxIndex,
+    setLightboxScope,
     contextMenu,
     setContextMenu,
     sheetOpenCount,
@@ -1007,23 +888,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     updateTheme,
     toggleLiquidGlass,
     resetTheme,
+    updateAuthorProfile,
     savePost,
     deletePost,
     reactToPost,
     togglePostBookmark,
-    saveEvent,
-    deleteEvent,
-    toggleEventComplete,
-    moveEventDate,
-    addStudyLog,
-    deleteStudyLog,
-    addSubject,
-    timer,
-    setTimerMode,
-    setTimerSubject,
-    toggleTimerRunning,
-    resetTimer,
-    saveTimerToCalendar,
+    togglePinPost,
+    addReplyToPost,
     playSound,
     ambientPlaying,
     toggleAmbient,

@@ -1,4 +1,4 @@
-export type AppTab = 'blog' | 'calendar' | 'studio' | 'sync';
+export type AppTab = 'blog' | 'studio' | 'sync';
 
 export type ViewportRegime = 'ultrawide' | 'desktop' | 'square' | 'portrait';
 
@@ -25,7 +25,7 @@ export type MaterialFinish = 'liquid-glass' | 'matte-clay' | 'glossy-ceramic' | 
 
 export type LightingMood = 'studio-day' | 'golden-hour' | 'twilight-harbor';
 
-export type SubjectIconKey = 'math' | 'globe' | 'code' | 'atom' | 'pen' | 'book';
+export type AvatarFrameStyle = 'circle' | 'squircle' | 'accent-ring' | 'glass-ring';
 
 export interface Scene3DPrimitive {
   id: string;
@@ -87,17 +87,31 @@ export interface ThemePreset {
 
 export type StickerKey = 'sparkle' | 'focus' | 'coffee' | 'music';
 
+export interface PostImage {
+  id: string;
+  url: string;
+  caption?: string;
+  blobId?: string | null;
+}
+
+export interface PostReply {
+  id: string;
+  body: string;
+  createdAt: string;
+}
+
 export interface BlogPost {
   id: string;
   title: string;
   subtitle: string;
   bodyMarkdown: string;
-  coverUrl: string;
-  coverBlobId?: string | null;
+  images: PostImage[];
   tags: string[];
   mood: string;
   reactions: Record<StickerKey, number>;
+  replies: PostReply[];
   bookmarked: boolean;
+  pinned?: boolean;
   status: 'local-draft' | 'published';
   readingMinutes: number;
   createdAt: string;
@@ -106,54 +120,27 @@ export interface BlogPost {
   deletedAt?: string | null;
 }
 
-export interface Subject {
-  id: string;
-  name: string;
-  color: string;
-  iconKey: SubjectIconKey;
-  weeklyGoalMinutes: number;
+export interface AuthorProfile {
+  displayName: string;
+  handle: string;
+  bio: string;
+  avatarUrl: string;
+  avatarBlobId?: string | null;
+  avatarFrame: AvatarFrameStyle;
+  bannerUrl: string;
   updatedAt: string;
 }
 
-export interface StudyLog {
+export interface LightboxImageItem {
   id: string;
-  date: string;
-  subjectId: string;
-  durationMinutes: number;
-  focusScore: 1 | 2 | 3 | 4 | 5;
-  moodLabel: string;
-  note: string;
-  source: 'manual' | 'timer' | 'quick-chip';
-  createdAt: string;
-  updatedAt: string;
-  revision: number;
-  deletedAt?: string | null;
+  url: string;
+  caption?: string;
+  postId: string;
+  postTitle: string;
+  postCreatedAt: string;
 }
 
-export interface EventChecklistItem {
-  id: string;
-  text: string;
-  done: boolean;
-}
-
-export interface CalendarEvent {
-  id: string;
-  date: string;
-  startTime: string;
-  endTime: string;
-  title: string;
-  category: 'study' | 'life' | 'creative' | 'rest';
-  color: string;
-  completed: boolean;
-  notes: string;
-  checklist: EventChecklistItem[];
-  createdAt: string;
-  updatedAt: string;
-  revision: number;
-  deletedAt?: string | null;
-}
-
-export type SyncEntityType = 'post' | 'event' | 'studyLog' | 'subject' | 'theme';
+export type SyncEntityType = 'post' | 'theme' | 'profile';
 
 export interface SyncOutboxItem {
   id: string;
@@ -193,10 +180,8 @@ export interface SyncSnapshot {
   exportedAt: string;
   deviceId: string;
   posts: BlogPost[];
-  events: CalendarEvent[];
-  studyLogs: StudyLog[];
-  subjects: Subject[];
   theme: ThemeConfig;
+  profile: AuthorProfile;
 }
 
 export interface GoogleUserProfile {
@@ -226,7 +211,7 @@ export interface WeatherAtmosphere {
   fromCache: boolean;
 }
 
-export type ContextActionIconKey = 'read' | 'edit' | 'bookmark' | 'export' | 'delete';
+export type ContextActionIconKey = 'read' | 'edit' | 'bookmark' | 'export' | 'delete' | 'pin';
 
 export interface ContextMenuTarget {
   x: number;

@@ -20,7 +20,7 @@ export const AppInstallHub: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `asobiba-atelier-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `sooous-vlog-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     pushToast('全データのJSONバックアップを書き出しました', 'success');
@@ -32,7 +32,7 @@ export const AppInstallHub: React.FC = () => {
     try {
       const text = await file.text();
       const parsed = JSON.parse(text);
-      if (!parsed || !Array.isArray(parsed.posts) || !Array.isArray(parsed.studyLogs)) {
+      if (!parsed || !Array.isArray(parsed.posts)) {
         throw new Error('形式が不正です');
       }
       await importSnapshotJson(parsed);
@@ -86,8 +86,8 @@ export const AppInstallHub: React.FC = () => {
         ) : (
           <div className="surface-subtle" style={{ padding: 10, fontSize: '0.78rem', display: 'flex', flexDirection: 'column', gap: 4 }}>
             <strong>スマホChrome / Safari 手順</strong>
-            <span>1. Android Chrome右上の <strong>⋮ メニュー →「アプリをインストール」</strong></span>
-            <span>2. iPhone Safari共有ボタン <strong>↑ →「ホーム画面に追加」</strong></span>
+            <span>1. Android Chrome右上のメニューから <strong>「アプリをインストール」</strong></span>
+            <span>2. iPhone Safari共有ボタンから <strong>「ホーム画面に追加」</strong></span>
           </div>
         )}
       </div>
@@ -131,7 +131,7 @@ export const AppInstallHub: React.FC = () => {
           ローカルJSONバックアップ
         </strong>
         <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-          ブログ記事・勉強記録・予定・3D/UIテーマをすべて1つのJSONファイルに書き出し・復元できます。
+          ポスト・複数画像・アイコン設定・3D/UIテーマをすべて1つのJSONファイルに書き出し・復元できます。
         </p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           <button type="button" className="btn-secondary" onClick={handleDownloadJsonVault}>

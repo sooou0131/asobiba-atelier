@@ -51,7 +51,15 @@ const BG_ENGINES: Array<{ id: BackgroundEngine; label: string; desc: string; Ico
 ];
 
 export const StudioWorkspace: React.FC = () => {
-  const { theme, updateTheme, toggleLiquidGlass, resetTheme, pushToast } = useApp();
+  const {
+    theme,
+    updateTheme,
+    toggleLiquidGlass,
+    resetTheme,
+    authorProfile,
+    setAvatarEditorOpen,
+    pushToast,
+  } = useApp();
   const { width, height, aspectRatio, regime } = useViewportRegime();
 
   const handleWallpaperUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -80,12 +88,51 @@ export const StudioWorkspace: React.FC = () => {
         <div className="section-title-group">
           <h1 className="section-title">UI / UX・背景・3Dスタジオ</h1>
           <p className="section-subtitle">
-            Apple風リキッドグラスの光学調整、配色、背景モーション、3Dモデリングを自分の手で自由に加工
+            Apple風リキッドグラスの光学調整、配色、アイコン、背景モーション、3Dモデリングを自由に加工
           </p>
         </div>
 
         <button type="button" className="btn-secondary" onClick={resetTheme}>
           <RotateCcw size={14} /> デフォルトに戻す
+        </button>
+      </div>
+
+      {/* Avatar & Profile Quick Card */}
+      <div
+        className="surface-card"
+        style={{
+          padding: 'var(--space-card)',
+          marginBottom: 'var(--space-gap)',
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <img
+            src={authorProfile.avatarUrl}
+            alt={authorProfile.displayName}
+            className={`avatar-img avatar-frame-${authorProfile.avatarFrame}`}
+            style={{ width: 54, height: 54 }}
+          />
+          <div>
+            <strong style={{ fontSize: '0.98rem' }}>
+              {authorProfile.displayName} ({authorProfile.handle})
+            </strong>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+              自分の写真の切り抜きやスタジオアイコン・フレームをいつでも変更できます
+            </div>
+          </div>
+        </div>
+        <button
+          id="studio-edit-avatar-btn"
+          type="button"
+          className="btn-primary"
+          onClick={() => setAvatarEditorOpen(true)}
+        >
+          アイコンを変更する
         </button>
       </div>
 

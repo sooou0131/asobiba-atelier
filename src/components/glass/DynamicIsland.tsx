@@ -1,19 +1,12 @@
 import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, Cloud, CloudOff, Music, Pause, Play, Sparkles, Timer } from 'lucide-react';
+import { Cloud, CloudOff, Images, Music, Plus, Sparkles } from 'lucide-react';
 import { useApp } from '../../store/AppContext';
-
-function formatTimerClock(seconds: number): string {
-  const m = String(Math.floor(seconds / 60)).padStart(2, '0');
-  const s = String(seconds % 60).padStart(2, '0');
-  return `${m}:${s}`;
-}
 
 export const DynamicIsland: React.FC = () => {
   const {
-    timer,
-    toggleTimerRunning,
-    saveTimerToCalendar,
+    posts,
+    allMediaItems,
     islandExpanded,
     setIslandExpanded,
     effectiveOnline,
@@ -22,15 +15,13 @@ export const DynamicIsland: React.FC = () => {
     toggleAmbient,
     theme,
     toggleLiquidGlass,
-    subjects,
+    setActiveTab,
+    setComposeOpen,
+    openLightbox,
     playSound,
   } = useApp();
 
-  const subject = subjects.find((s) => s.id === timer.subjectId) ?? subjects[0];
-  const remaining =
-    timer.mode === 'stopwatch'
-      ? timer.elapsedSeconds
-      : Math.max(0, timer.targetSeconds - timer.elapsedSeconds);
+  const activePostsCount = posts.filter((p) => !p.deletedAt).length;
 
   return (
     <div style={{ position: 'relative', display: 'flex', justifyContent: 'center' }}>
@@ -42,7 +33,7 @@ export const DynamicIsland: React.FC = () => {
           cursor: 'pointer',
           padding: islandExpanded ? '12px 18px' : '6px 14px',
           borderRadius: islandExpanded ? 28 : 9999,
-          minWidth: islandExpanded ? 'min(340px, 86vw)' : 196,
+          minWidth: islandExpanded ? 'min(348px, 88vw)' : 210,
           flexDirection: 'column',
           alignItems: 'stretch',
         }}
@@ -50,9 +41,17 @@ export const DynamicIsland: React.FC = () => {
           playSound('tap');
           setIslandExpanded(!islandExpanded);
         }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            playSound('tap');
+            setIslandExpanded(!islandExpanded);
+          }
+        }}
+        tabIndex={0}
         role="button"
         aria-expanded={islandExpanded}
-        aria-label="ダイナミックアイランド（タイマー・同期ステータス）"
+        aria-label="ダイナミックアイランド（ステータス・クイック操作）"
         id="dynamic-island-pill"
       >
         <div
@@ -66,17 +65,12 @@ export const DynamicIsland: React.FC = () => {
           }}
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <Timer
-              size={14}
-              style={{
-                color: timer.running ? '#4ade80' : '#fbbf24',
-              }}
-            />
-            <span>{formatTimerClock(remaining)}</span>
+            <Images size={14} style={{ color: '#fbbf24' }} />
+            <span>{activePostsCount}件 · {allMediaItems.length}枚</span>
           </span>
 
           <span style={{ opacity: 0.72, fontSize: '0.74rem' }}>
-            {timer.running ? `${subject?.name ?? '集中'}中` : theme.liquidGlass ? 'Liquid Glass' : 'Studio'}
+            {theme.liquidGlass ? 'Liquid Glass' : 'sooou`s vlog'}
           </span>
 
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
@@ -118,90 +112,89 @@ export const DynamicIsland: React.FC = () => {
                 flexWrap: 'wrap',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                gap: 8,
+                gap: 6,
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <button
-                  type="button"
-                  onClick={toggleTimerRunning}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 5,
-                    padding: '6px 12px',
-                    borderRadius: 999,
-                    background: timer.running ? 'rgba(248,113,113,0.22)' : 'rgba(74,222,128,0.24)',
-                    color: '#fff',
-                    fontSize: '0.78rem',
-                    fontWeight: 700,
-                  }}
-                >
-                  {timer.running ? <Pause size={13} /> : <Play size={13} />}
-                  {timer.running ? '一時停止' : '開始'}
-                </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIslandExpanded(false);
+                  setActiveTab('blog');
+                  setComposeOpen(true);
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  padding: '6px 11px',
+                  borderRadius: 999,
+                  background: 'rgba(242,125,66,0.34)',
+                  color: '#fff',
+                  fontSize: '0.76rem',
+                  fontWeight: 700,
+                }}
+              >
+                <Plus size={13} /> 新規ポスト
+              </button>
 
-                {timer.elapsedSeconds >= 10 && (
-                  <button
-                    type="button"
-                    onClick={saveTimerToCalendar}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
-                      padding: '6px 11px',
-                      borderRadius: 999,
-                      background: 'rgba(56,189,248,0.26)',
-                      color: '#fff',
-                      fontSize: '0.78rem',
-                      fontWeight: 700,
-                    }}
-                  >
-                    <Check size={13} />
-                    記録
-                  </button>
-                )}
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIslandExpanded(false);
+                  openLightbox('all', 0, null);
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  padding: '6px 10px',
+                  borderRadius: 999,
+                  background: 'rgba(56,189,248,0.24)',
+                  color: '#fff',
+                  fontSize: '0.76rem',
+                  fontWeight: 700,
+                }}
+              >
+                <Images size={12} /> 写真一気見
+              </button>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <button
-                  type="button"
-                  onClick={toggleAmbient}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 4,
-                    padding: '6px 10px',
-                    borderRadius: 999,
-                    background: ambientPlaying ? 'rgba(96,165,250,0.32)' : 'rgba(255,255,255,0.12)',
-                    color: '#fff',
-                    fontSize: '0.76rem',
-                    fontWeight: 600,
-                  }}
-                >
-                  <Music size={12} />
-                  {ambientPlaying ? '環境音ON' : '環境音'}
-                </button>
+              <button
+                type="button"
+                onClick={toggleAmbient}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  padding: '6px 10px',
+                  borderRadius: 999,
+                  background: ambientPlaying ? 'rgba(96,165,250,0.34)' : 'rgba(255,255,255,0.12)',
+                  color: '#fff',
+                  fontSize: '0.76rem',
+                  fontWeight: 600,
+                }}
+              >
+                <Music size={12} />
+                {ambientPlaying ? '環境音ON' : '環境音'}
+              </button>
 
-                <button
-                  type="button"
-                  onClick={toggleLiquidGlass}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 4,
-                    padding: '6px 10px',
-                    borderRadius: 999,
-                    background: theme.liquidGlass ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.12)',
-                    color: '#fff',
-                    fontSize: '0.76rem',
-                    fontWeight: 600,
-                  }}
-                >
-                  <Sparkles size={12} />
-                  Glass
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={toggleLiquidGlass}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  padding: '6px 10px',
+                  borderRadius: 999,
+                  background: theme.liquidGlass ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.12)',
+                  color: '#fff',
+                  fontSize: '0.76rem',
+                  fontWeight: 600,
+                }}
+              >
+                <Sparkles size={12} />
+                Glass
+              </button>
             </motion.div>
           )}
         </AnimatePresence>

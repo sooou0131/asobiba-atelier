@@ -1,6 +1,6 @@
 import React from 'react';
 import { LayoutGroup, motion } from 'framer-motion';
-import { BookOpen, CalendarDays, CloudCog, Palette, type LucideIcon } from 'lucide-react';
+import { BookOpen, CloudCog, Palette, Plus, type LucideIcon } from 'lucide-react';
 import { useApp } from '../../store/AppContext';
 import type { AppTab, ViewportRegime } from '../../types';
 
@@ -15,14 +15,13 @@ const NAV_ITEMS: Array<{
   shortLabel: string;
   Icon: LucideIcon;
 }> = [
-  { id: 'blog', label: 'ブログ＆日記', shortLabel: 'ブログ', Icon: BookOpen },
-  { id: 'calendar', label: '勉強カレンダー', shortLabel: 'カレンダー', Icon: CalendarDays },
+  { id: 'blog', label: 'タイムライン', shortLabel: 'ブログ', Icon: BookOpen },
   { id: 'studio', label: '見た目・3D', shortLabel: 'スタジオ', Icon: Palette },
   { id: 'sync', label: '同期・アプリ', shortLabel: '同期', Icon: CloudCog },
 ];
 
 export const MorphingNav: React.FC<MorphingNavProps> = ({ regime, aspectRatio }) => {
-  const { activeTab, setActiveTab, outbox } = useApp();
+  const { activeTab, setActiveTab, outbox, setComposeOpen } = useApp();
   const isCompact = regime === 'portrait';
 
   return (
@@ -82,24 +81,39 @@ export const MorphingNav: React.FC<MorphingNavProps> = ({ regime, aspectRatio })
           })}
 
           {(regime === 'ultrawide' || regime === 'desktop') && (
-            <div
-              style={{
-                marginTop: 8,
-                padding: '10px 12px',
-                borderRadius: 14,
-                background: 'var(--bg-subtle)',
-                fontSize: '0.73rem',
-                color: 'var(--text-muted)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 3,
-              }}
-            >
-              <strong style={{ color: 'var(--text-secondary)' }}>画面比率モード</strong>
-              <span>
-                {regime === 'ultrawide' ? 'ワイド分割' : 'デスクトップ'} ({aspectRatio})
-              </span>
-            </div>
+            <>
+              <button
+                id="nav-rail-compose-btn"
+                type="button"
+                className="btn-primary"
+                style={{ marginTop: 8, width: '100%', padding: '10px 14px', fontSize: '0.88rem' }}
+                onClick={() => {
+                  setActiveTab('blog');
+                  setComposeOpen(true);
+                }}
+              >
+                <Plus size={16} /> ポストする
+              </button>
+
+              <div
+                style={{
+                  marginTop: 6,
+                  padding: '10px 12px',
+                  borderRadius: 14,
+                  background: 'var(--bg-subtle)',
+                  fontSize: '0.73rem',
+                  color: 'var(--text-muted)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 3,
+                }}
+              >
+                <strong style={{ color: 'var(--text-secondary)' }}>画面比率モード</strong>
+                <span>
+                  {regime === 'ultrawide' ? 'ワイド分割' : 'デスクトップ'} ({aspectRatio})
+                </span>
+              </div>
+            </>
           )}
         </motion.div>
       </motion.nav>

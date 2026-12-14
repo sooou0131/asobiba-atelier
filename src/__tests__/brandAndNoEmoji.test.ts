@@ -19,14 +19,16 @@ function collectFiles(dir: string, exts: string[]): string[] {
 describe('Brand & Zero-Emoji verification', () => {
   const root = path.resolve(__dirname, '../..');
 
-  it('uses sooou`s vlog branding in HTML, App.tsx, and PWA config', () => {
+  it('uses sooou`s vlog branding in HTML, seedData, and PWA config', () => {
     const html = fs.readFileSync(path.join(root, 'index.html'), 'utf-8');
-    const app = fs.readFileSync(path.join(root, 'src/App.tsx'), 'utf-8');
+    const seed = fs.readFileSync(path.join(root, 'src/data/seedData.ts'), 'utf-8');
     const viteCfg = fs.readFileSync(path.join(root, 'vite.config.ts'), 'utf-8');
 
     expect(html).toContain('sooou`s vlog');
-    expect(app).toContain('sooou`s vlog');
+    expect(seed).toContain('sooou`s vlog');
     expect(viteCfg).toContain('sooou`s vlog');
+    expect(html).not.toContain('カレンダー');
+    expect(viteCfg).not.toContain('カレンダー');
   });
 
   it('contains zero Extended_Pictographic emoji characters across source, HTML, config, Electron, and docs', () => {

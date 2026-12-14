@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Cloud, CloudOff, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { AppProvider, useApp } from './store/AppContext';
@@ -11,10 +11,10 @@ import { ContextMenu } from './components/glass/ContextMenu';
 import { BackgroundStage } from './components/canvas/BackgroundStage';
 import { MorphingNav } from './components/nav/MorphingNav';
 import { BlogWorkspace } from './components/blog/BlogWorkspace';
-import { CalendarWorkspace } from './components/calendar/CalendarWorkspace';
+import { MediaLightbox } from './components/blog/MediaLightbox';
 import { StudioWorkspace } from './components/studio/StudioWorkspace';
 import { SyncWorkspace } from './components/sync/SyncWorkspace';
-import brandIcon from './assets/icon-192.png';
+import { AvatarEditorSheet } from './components/profile/AvatarEditorSheet';
 
 const AtelierShell: React.FC = () => {
   const {
@@ -22,6 +22,8 @@ const AtelierShell: React.FC = () => {
     activeTab,
     setActiveTab,
     theme,
+    authorProfile,
+    setAvatarEditorOpen,
     toggleLiquidGlass,
     controlCenterOpen,
     setControlCenterOpen,
@@ -34,6 +36,10 @@ const AtelierShell: React.FC = () => {
   const { aspectRatio, regime } = useViewportRegime();
   usePointerSpecular(theme.liquidGlass);
 
+  useEffect(() => {
+    document.documentElement.setAttribute('data-regime', regime);
+  }, [regime]);
+
   return (
     <div className="app-root" data-regime={regime}>
       <GlassFilters refraction={theme.glassRefraction} />
@@ -43,13 +49,24 @@ const AtelierShell: React.FC = () => {
       <div className="app-stage-shell">
         {/* Top Floating HUD Bar */}
         <header className="top-hud-bar">
-          <div className="hud-brand-pill surface-card glass-capsule">
-            <img src={brandIcon} alt="sooou`s vlog" className="hud-brand-icon" />
+          <button
+            id="hud-brand-avatar-btn"
+            type="button"
+            className="hud-brand-pill surface-card glass-capsule"
+            onClick={() => setAvatarEditorOpen(true)}
+            title="アイコンとプロフィールを編集"
+            style={{ textAlign: 'left' }}
+          >
+            <img
+              src={authorProfile.avatarUrl}
+              alt={authorProfile.displayName}
+              className={`hud-brand-icon avatar-img avatar-frame-${authorProfile.avatarFrame}`}
+            />
             <div className="hud-brand-text">
-              <span className="hud-brand-title">sooou`s vlog</span>
-              <span className="hud-brand-sub">Vlog · Study · 3D</span>
+              <span className="hud-brand-title">{authorProfile.displayName}</span>
+              <span className="hud-brand-sub">{authorProfile.handle} · Vlog · 3D</span>
             </div>
-          </div>
+          </button>
 
           <div className="hud-island-slot">
             <DynamicIsland />
@@ -101,7 +118,7 @@ const AtelierShell: React.FC = () => {
           </div>
         </header>
 
-        {/* Aspect-Ratio Morphing Body (Left Rail / Top Capsule / Bottom Tab Bar + Workspace) */}
+        {/* Aspect-Ratio Morphing Body */}
         <div className="shell-body">
           <MorphingNav regime={regime} aspectRatio={aspectRatio} />
 
@@ -118,7 +135,6 @@ const AtelierShell: React.FC = () => {
                 transition={{ duration: 0.16, ease: 'easeOut' }}
               >
                 {activeTab === 'blog' && <BlogWorkspace />}
-                {activeTab === 'calendar' && <CalendarWorkspace />}
                 {activeTab === 'studio' && <StudioWorkspace />}
                 {activeTab === 'sync' && <SyncWorkspace />}
               </motion.div>
@@ -129,6 +145,8 @@ const AtelierShell: React.FC = () => {
 
       <ControlCenter />
       <ContextMenu />
+      <AvatarEditorSheet />
+      <MediaLightbox />
 
       {/* Toast Notifications */}
       <div className="toast-stack" aria-live="polite">

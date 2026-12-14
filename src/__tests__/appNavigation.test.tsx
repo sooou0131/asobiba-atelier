@@ -2,17 +2,21 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import App from '../App';
 
-describe('App multi-tab workspace rendering', () => {
-  it('mounts Blog, Calendar, Studio, and Sync workspaces cleanly when switching tabs', async () => {
-    // Mock canvas getContext cleanly in jsdom
+describe('App Twitter-style multi-tab workspace rendering', () => {
+  it('mounts Timeline, Studio, and Sync workspaces cleanly without any Calendar tab', async () => {
     HTMLCanvasElement.prototype.getContext = vi.fn(() => null) as unknown as typeof HTMLCanvasElement.prototype.getContext;
 
     render(<App />);
-    expect(await screen.findByText(/sooou`s vlog ブログ & ノート/i)).toBeInTheDocument();
+    expect((await screen.findAllByText(/メディア一気見/i)).length).toBeGreaterThanOrEqual(1);
+    expect(document.getElementById('nav-tab-calendar')).toBeNull();
 
-    fireEvent.click(document.getElementById('nav-tab-calendar')!);
-    expect(await screen.findByText(/勉強ログ & デイリーカレンダー/i)).toBeInTheDocument();
+    // Switch to Media tab inside Twitter Blog workspace
+    const mediaTab = document.getElementById('feed-tab-media');
+    expect(mediaTab).toBeTruthy();
+    fireEvent.click(mediaTab!);
+    expect(await screen.findByText(/すべてのメディアを一気見/i)).toBeInTheDocument();
 
+    // Switch to Studio & Sync main tabs
     fireEvent.click(document.getElementById('nav-tab-studio')!);
     expect(await screen.findByText(/UI \/ UX・背景・3Dスタジオ/i)).toBeInTheDocument();
 

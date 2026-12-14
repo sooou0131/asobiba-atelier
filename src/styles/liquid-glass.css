@@ -47,7 +47,6 @@
 [data-liquid-glass='on'] .ios-sheet-panel,
 [data-liquid-glass='on'] .control-center-panel,
 [data-liquid-glass='on'] .context-menu-panel,
-[data-liquid-glass='on'] .calendar-day-cell,
 [data-liquid-glass='on'] .modal-glass-panel {
   background: var(--glass-surface);
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation)) brightness(var(--glass-brightness));

@@ -1,20 +1,26 @@
-import type {
-  BlogPost,
-  CalendarEvent,
-  StudyLog,
-  Subject,
-  ThemeConfig,
-  ThemePreset,
-} from '../types';
+import type { AuthorProfile, BlogPost, ThemeConfig, ThemePreset } from '../types';
+import defaultAvatarIcon from '../assets/icon-192.png';
 import coverStudyDesk from '../assets/illustrations/study-desk.jpg';
 import coverGlassPrism from '../assets/illustrations/glass-prism.jpg';
 import coverNightMusic from '../assets/illustrations/night-music.jpg';
+import coverCafeTerrace from '../assets/illustrations/cafe-terrace.jpg';
+import coverStudioClay from '../assets/illustrations/studio-clay.jpg';
 
 export const COVER_ILLUSTRATIONS = {
   studyDesk: coverStudyDesk,
   glassPrism: coverGlassPrism,
   nightMusic: coverNightMusic,
+  cafeTerrace: coverCafeTerrace,
+  studioClay: coverStudioClay,
 };
+
+export const STUDIO_IMAGE_PRESETS = [
+  { id: 'img-prism', label: 'ガラスプリズム', url: coverGlassPrism },
+  { id: 'img-desk', label: '海辺のデスク', url: coverStudyDesk },
+  { id: 'img-night', label: '夜の港ランプ', url: coverNightMusic },
+  { id: 'img-cafe', label: 'テラスの珈琲', url: coverCafeTerrace },
+  { id: 'img-clay', label: 'クレイと光', url: coverStudioClay },
+];
 
 export function formatDateISO(date: Date): string {
   const y = date.getFullYear();
@@ -32,6 +38,17 @@ export function offsetDateISO(base: Date, deltaDays: number): string {
 const NOW = new Date();
 const TODAY = formatDateISO(NOW);
 const NOW_ISO = NOW.toISOString();
+
+export const DEFAULT_AUTHOR_PROFILE: AuthorProfile = {
+  displayName: 'sooou`s vlog',
+  handle: '@sooou',
+  bio: '写真・3D・UI実験と日々の小さなメモをタイムライン感覚で綴るパーソナルアトリエ。アイコンや背景ガラスも自分好みにカスタマイズできます。',
+  avatarUrl: defaultAvatarIcon,
+  avatarBlobId: null,
+  avatarFrame: 'glass-ring',
+  bannerUrl: coverCafeTerrace,
+  updatedAt: NOW_ISO,
+};
 
 export const DEFAULT_THEME: ThemeConfig = {
   id: 'theme-active',
@@ -112,7 +129,7 @@ export const THEME_PRESETS: ThemePreset[] = [
   {
     id: 'preset-playful-paper',
     name: '陽だまりアトリエ',
-    tagline: '温かみのある和紙調カードと浮遊プリズム',
+    tagline: '温かみのある和紙調タイムラインと浮遊プリズム',
     badge: '標準 Paper',
     config: {
       name: '陽だまりアトリエ',
@@ -135,7 +152,7 @@ export const THEME_PRESETS: ThemePreset[] = [
   {
     id: 'preset-apple-liquid-glass',
     name: 'Apple風 Liquid Glass',
-    tagline: '光学屈折・スペキュラ光沢・オーロラ透過のiOS体験',
+    tagline: '光学透過・スペキュラ光沢・オーロラ透過のiOS体験',
     badge: 'Glass ON',
     config: {
       name: 'Apple風 Liquid Glass',
@@ -158,11 +175,11 @@ export const THEME_PRESETS: ThemePreset[] = [
   },
   {
     id: 'preset-study-island',
-    name: 'ミニチュア勉強島 3D',
+    name: 'ミニチュア浮島 3D',
     tagline: '浮かぶ机・ランプ・湯気の3Dジオラマ＋抹茶紙面',
     badge: '3Dジオラマ',
     config: {
-      name: 'ミニチュア勉強島 3D',
+      name: 'ミニチュア浮島 3D',
       liquidGlass: false,
       glassPolarity: 'light',
       palette: 'matcha-cream',
@@ -226,77 +243,86 @@ export const THEME_PRESETS: ThemePreset[] = [
   },
 ];
 
-export const SEED_SUBJECTS: Subject[] = [
-  { id: 'sub-math', name: '数学・論理', color: '#E76F51', iconKey: 'math', weeklyGoalMinutes: 300, updatedAt: NOW_ISO },
-  { id: 'sub-eng', name: '英語リーディング', color: '#2A9D8F', iconKey: 'globe', weeklyGoalMinutes: 240, updatedAt: NOW_ISO },
-  { id: 'sub-code', name: '開発・3D実験', color: '#2667FF', iconKey: 'code', weeklyGoalMinutes: 360, updatedAt: NOW_ISO },
-  { id: 'sub-phys', name: '物理・演習', color: '#E99628', iconKey: 'atom', weeklyGoalMinutes: 180, updatedAt: NOW_ISO },
-  { id: 'sub-read', name: '読書・記事執筆', color: '#D14D72', iconKey: 'pen', weeklyGoalMinutes: 180, updatedAt: NOW_ISO },
-];
-
 export const SEED_POSTS: BlogPost[] = [
   {
-    id: 'post-welcome-liquid-glass',
-    title: '触れられる日記帳をめざして：リキッドグラスと3Dの実験室',
-    subtitle: 'Web・スマホPWA・PCアプリがひとつのリズムで呼吸する設計メモ (sooou`s vlog)',
-    bodyMarkdown: `# 触れられる日記帳をめざして
+    id: 'post-welcome-twitter-vlog',
+    title: 'タイムライン形式で気軽に残す、写真と3Dの実験メモ',
+    subtitle: 'リキッドグラス・複数枚フォトグリッド・カスタムアイコンを備えた新しい sooou`s vlog',
+    bodyMarkdown: `Twitter のようにスッと書いて写真をまとめて見返せるように、ブログ体験を作り直しました。
 
-ノートを開く瞬間のワクワク感を、そのままブラウザとデスクトップに閉じ込めました。
+## 新しくできるようになったこと
 
-## このスタジオで遊べること
+- **複数枚フォトモザイク & メディア一気見**: 1つのポストに複数枚の画像を貼れて、「メディア」タブやライトボックスから全ポストの写真・イラストを一気に眺められます。
+- **自分だけのアイコン作成**: プロフィール欄やヘッダーのアイコンをクリックすると、写真のズーム切り抜きやスタジオ製アイコン・フレーム変更がすぐ試せます。
+- **Apple風 Liquid Glass ON/OFF**: 右上のスイッチひとつで、透過ガラスと光沢エッジのiOS風操作感に切り替えられます。
 
-- **Apple風リキッドグラス ON/OFF**: コントロールセンターやスタジオからワンタップで切り替え。光沢ハイライトと透過ガラスが動き出します。
-- **3Dモデリング & モーショングラフィック**: 背景の浮遊プリズムや勉強島ジオラマはクリックすると弾み、\`.glb\` モデルも読み込めます。
-- **画面比率モーフィング**: 横長PC → 正方形タブレット → 縦長スマホへウィンドウ幅を変えると、ナビゲーションが左レールから上部カプセル、下部タブバーへ滑らかに変身します。
-
-> 勉強は「記録が楽しい」だけで、次の日の自分へのハードルが半分になる。
-
-\`\`\`ts
-// 今日の小さな実験：オフラインでもIndexedDBに保存し、
-// オンライン復帰時にGoogle Drive AppDataへ差分マージする。
-const rhythm = ['学ぶ', '書く', '整える', '遊ぶ'];
-\`\`\`
-
-### 今日のメモチェックリスト
-- [x] ローカル完結でサクサク動く下書き環境を用意する
-- [x] カレンダーから勉強時間をワンタップ記録する
-- [ ] お気に入りの3Dパーツをスタジオで追加してみる`,
-    coverUrl: coverGlassPrism,
-    tags: ['UIデザイン', 'リキッドグラス', '3D実験'],
+> 思いついた瞬間の写真をそのまま並べるだけでも、いいアルバムになる。`,
+    images: [
+      { id: 'img-1a', url: coverGlassPrism, caption: 'ガラスプリズムと光沢の試作' },
+      { id: 'img-1b', url: coverStudioClay, caption: 'テラコッタとガラスの立体構成' },
+      { id: 'img-1c', url: coverCafeTerrace, caption: '海辺のテラスで構想スケッチ' },
+    ],
+    tags: ['UIデザイン', 'リキッドグラス', '写真まとめ'],
     mood: 'ひらめき',
-    reactions: { sparkle: 14, focus: 6, coffee: 5, music: 4 },
+    reactions: { sparkle: 18, focus: 7, coffee: 9, music: 4 },
+    replies: [
+      {
+        id: 'rep-1',
+        body: '複数枚レイアウトの角丸バランスとライトボックスの一気見モード、すごく気持ちいい。',
+        createdAt: offsetDateISO(NOW, -1) + 'T19:00:00.000Z',
+      },
+    ],
     bookmarked: true,
+    pinned: true,
     status: 'published',
-    readingMinutes: 3,
-    createdAt: offsetDateISO(NOW, -2) + 'T09:15:00.000Z',
+    readingMinutes: 2,
+    createdAt: offsetDateISO(NOW, -1) + 'T10:15:00.000Z',
     updatedAt: offsetDateISO(NOW, -1) + 'T18:20:00.000Z',
     revision: 2,
   },
   {
-    id: 'post-study-rhythm-desk',
-    title: '午前90分のポモドーロと、窓際の抹茶タイム',
-    subtitle: '数学と物理の演習を「点」ではなく「12週間のうねり」で見る工夫',
-    bodyMarkdown: `# 午前90分のポモドーロと、窓際の抹茶タイム
+    id: 'post-terrace-morning-notes',
+    title: '海が見えるテラスの朝珈琲と、ノートを開いた日の記録',
+    subtitle: '風の音と木漏れ日の影をそのまま残した 2 枚セット',
+    bodyMarkdown: `朝の光がいちばん綺麗な時間帯に、コーヒーを淹れながらノートの余白を埋める時間が好きです。
 
-長い時間机に向かうよりも、**最初の15分で手を動かす**ほうがずっと大事だと気づいた週。
-
-## 今週意識した3つのルール
-
-1. **タイマーはダイナミックアイランドにお任せ**: カレンダーから開始すると画面上のピルが伸び縮みして、時間を意識しすぎず集中できます。
-2. **「今日は25分だけ」を許す**: 0分の翌日は再開が重いけれど、25分だけでもヒートマップに灯がともります。
-3. **終わりに2行だけ感想をブログに残す**: 解けなかった原因が数日後のヒントになります。
-
-### 参考にした式のメモ
-微積分の面積計算では、グラフの対称性を最初に確認すると計算ミスが激減しました。明日はベクトル内積の図形的な意味を図に描き起こしてみます。`,
-    coverUrl: coverStudyDesk,
-    tags: ['勉強記録', 'ポモドーロ', '習慣化'],
+1. **まずは1枚撮ってから一行だけ書く**: 完璧な長文をめざさず、タイムラインに流す感覚で気軽に投稿。
+2. **背景3Dプリズムをガラス質感に変更**: スタジオで回転スピードを落とすと、文章を読むときの邪魔にならず心地よい奥行きが出ます。`,
+    images: [
+      { id: 'img-2a', url: coverCafeTerrace, caption: '朝のテラスとドリップ珈琲' },
+      { id: 'img-2b', url: coverStudyDesk, caption: '午後の窓際デスク風景' },
+    ],
+    tags: ['日常vlog', 'テラス', '写真'],
     mood: 'ひと息',
-    reactions: { sparkle: 9, focus: 12, coffee: 11, music: 2 },
+    reactions: { sparkle: 11, focus: 5, coffee: 15, music: 3 },
+    replies: [],
     bookmarked: false,
     status: 'published',
     readingMinutes: 2,
-    createdAt: offsetDateISO(NOW, -4) + 'T14:30:00.000Z',
-    updatedAt: offsetDateISO(NOW, -4) + 'T15:10:00.000Z',
+    createdAt: offsetDateISO(NOW, -2) + 'T09:30:00.000Z',
+    updatedAt: offsetDateISO(NOW, -2) + 'T11:10:00.000Z',
+    revision: 1,
+  },
+  {
+    id: 'post-4grid-visual-atelier',
+    title: '質感とライティングの4枚比較ギャラリー',
+    subtitle: 'クレイ・セラミック・夜の港・プリズムの配色アーカイブ',
+    bodyMarkdown: `同じモチーフでもライティングとマテリアルを変えるだけでまったく別の空気になります。メディアタブから4枚まとめて拡大表示できます。`,
+    images: [
+      { id: 'img-3a', url: coverStudioClay, caption: 'クレイアーチとクリアプリズム' },
+      { id: 'img-3b', url: coverGlassPrism, caption: '透過ガラスと虹色のコースティクス' },
+      { id: 'img-3c', url: coverStudyDesk, caption: '日中の自然光デスク' },
+      { id: 'img-3d', url: coverNightMusic, caption: '夜の港ランタン照明' },
+    ],
+    tags: ['3D実験', '配色メモ', 'ギャラリー'],
+    mood: '集中',
+    reactions: { sparkle: 14, focus: 11, coffee: 6, music: 5 },
+    replies: [],
+    bookmarked: true,
+    status: 'published',
+    readingMinutes: 1,
+    createdAt: offsetDateISO(NOW, -3) + 'T16:40:00.000Z',
+    updatedAt: offsetDateISO(NOW, -3) + 'T17:00:00.000Z',
     revision: 1,
   },
   {
@@ -305,251 +331,23 @@ const rhythm = ['学ぶ', '書く', '整える', '遊ぶ'];
     subtitle: 'オンライン同期前のメモ：GLSLオーロラの乱流パラメータ調整中',
     bodyMarkdown: `# 夜の港の環境音とShaderの揺らぎ（下書き）
 
-この記事は **ローカル下書き** ステータスです。オフライン状態でも編集・反応・画像添付まで完全に手元で完結します。
+この記事は **ローカル下書き** ステータスです。オフライン状態でも編集・複数画像の追加・反応まで手元で完結します。
 
 ## 試したいアイデアメモ
 - トワイライト・ダークガラス時に、波のような穏やかなSin波ノイズを重ねる
-- 勉強タイマーと連動するWeb Audio APIの環境音（雨粒・やわらかいパッド音）
-- \`.ics\` 書き出しでスマホの標準カレンダーにも予定を共有できるようにする
-
-まだ書きかけなので、同期センターから公開/同期テストにも使えます。`,
-    coverUrl: coverNightMusic,
+- コントロールセンターから環境音を鳴らしながら記事を書く`,
+    images: [
+      { id: 'img-4a', url: coverNightMusic, caption: '夜の港ウィンドウと紙のノート' },
+    ],
     tags: ['モーショングラフィック', '下書き', 'WebAudio'],
     mood: 'リズム',
     reactions: { sparkle: 5, focus: 3, coffee: 4, music: 9 },
-    bookmarked: true,
+    replies: [],
+    bookmarked: false,
     status: 'local-draft',
     readingMinutes: 2,
     createdAt: TODAY + 'T07:05:00.000Z',
     updatedAt: TODAY + 'T07:20:00.000Z',
-    revision: 1,
-  },
-];
-
-export const SEED_STUDY_LOGS: StudyLog[] = [
-  {
-    id: 'log-today-1',
-    date: TODAY,
-    subjectId: 'sub-code',
-    durationMinutes: 50,
-    focusScore: 5,
-    moodLabel: 'ひらめき',
-    note: 'Three.jsとリキッドグラスの光学テストを実装',
-    source: 'timer',
-    createdAt: NOW_ISO,
-    updatedAt: NOW_ISO,
-    revision: 1,
-  },
-  {
-    id: 'log-today-2',
-    date: TODAY,
-    subjectId: 'sub-eng',
-    durationMinutes: 30,
-    focusScore: 4,
-    moodLabel: 'ひと息',
-    note: '英語テック記事を2本精読＋単語カード整理',
-    source: 'manual',
-    createdAt: NOW_ISO,
-    updatedAt: NOW_ISO,
-    revision: 1,
-  },
-  {
-    id: 'log-m1',
-    date: offsetDateISO(NOW, -1),
-    subjectId: 'sub-math',
-    durationMinutes: 65,
-    focusScore: 4,
-    moodLabel: '集中',
-    note: '空間ベクトルの演習問題を10題解き切った',
-    source: 'timer',
-    createdAt: NOW_ISO,
-    updatedAt: NOW_ISO,
-    revision: 1,
-  },
-  {
-    id: 'log-m2',
-    date: offsetDateISO(NOW, -2),
-    subjectId: 'sub-phys',
-    durationMinutes: 45,
-    focusScore: 4,
-    moodLabel: '探求',
-    note: '波動と干渉のシミュレーション式を復習',
-    source: 'manual',
-    createdAt: NOW_ISO,
-    updatedAt: NOW_ISO,
-    revision: 1,
-  },
-  {
-    id: 'log-m3',
-    date: offsetDateISO(NOW, -3),
-    subjectId: 'sub-read',
-    durationMinutes: 40,
-    focusScore: 5,
-    moodLabel: '執筆',
-    note: 'デザインエッセイ読了・ブログ構成スケッチ',
-    source: 'manual',
-    createdAt: NOW_ISO,
-    updatedAt: NOW_ISO,
-    revision: 1,
-  },
-  {
-    id: 'log-m4',
-    date: offsetDateISO(NOW, -4),
-    subjectId: 'sub-math',
-    durationMinutes: 75,
-    focusScore: 5,
-    moodLabel: '集中',
-    note: '微積分の面積計算ドリル集中セット',
-    source: 'timer',
-    createdAt: NOW_ISO,
-    updatedAt: NOW_ISO,
-    revision: 1,
-  },
-  {
-    id: 'log-m5',
-    date: offsetDateISO(NOW, -5),
-    subjectId: 'sub-code',
-    durationMinutes: 80,
-    focusScore: 5,
-    moodLabel: '開発',
-    note: 'GLSLフラグメントシェーダでオーロラ表現を試作',
-    source: 'timer',
-    createdAt: NOW_ISO,
-    updatedAt: NOW_ISO,
-    revision: 1,
-  },
-  {
-    id: 'log-m6',
-    date: offsetDateISO(NOW, -6),
-    subjectId: 'sub-eng',
-    durationMinutes: 35,
-    focusScore: 3,
-    moodLabel: 'おだやか',
-    note: '音声教材でリスニング35分',
-    source: 'manual',
-    createdAt: NOW_ISO,
-    updatedAt: NOW_ISO,
-    revision: 1,
-  },
-  {
-    id: 'log-m8',
-    date: offsetDateISO(NOW, -8),
-    subjectId: 'sub-phys',
-    durationMinutes: 55,
-    focusScore: 4,
-    moodLabel: 'ひらめき',
-    note: '電磁気の基本法則まとめノート作成',
-    source: 'manual',
-    createdAt: NOW_ISO,
-    updatedAt: NOW_ISO,
-    revision: 1,
-  },
-  {
-    id: 'log-m9',
-    date: offsetDateISO(NOW, -9),
-    subjectId: 'sub-math',
-    durationMinutes: 60,
-    focusScore: 4,
-    moodLabel: '集中',
-    note: '確率漸化式のパターン整理',
-    source: 'timer',
-    createdAt: NOW_ISO,
-    updatedAt: NOW_ISO,
-    revision: 1,
-  },
-  {
-    id: 'log-m11',
-    date: offsetDateISO(NOW, -11),
-    subjectId: 'sub-code',
-    durationMinutes: 90,
-    focusScore: 5,
-    moodLabel: '達成',
-    note: 'IndexedDBのオフラインキュー設計',
-    source: 'timer',
-    createdAt: NOW_ISO,
-    updatedAt: NOW_ISO,
-    revision: 1,
-  },
-  {
-    id: 'log-m13',
-    date: offsetDateISO(NOW, -13),
-    subjectId: 'sub-read',
-    durationMinutes: 30,
-    focusScore: 4,
-    moodLabel: 'ひと息',
-    note: '読書メモをMarkdownにまとめる',
-    source: 'manual',
-    createdAt: NOW_ISO,
-    updatedAt: NOW_ISO,
-    revision: 1,
-  },
-];
-
-export const SEED_EVENTS: CalendarEvent[] = [
-  {
-    id: 'evt-today-1',
-    date: TODAY,
-    startTime: '09:30',
-    endTime: '11:00',
-    title: '朝の数学＆英語集中ブロック',
-    category: 'study',
-    color: '#E76F51',
-    completed: true,
-    notes: 'ポモドーロ2セットでリズムを作る',
-    checklist: [
-      { id: 'c1', text: '公式の導出を紙に書いて確認', done: true },
-      { id: 'c2', text: '英単語20個音読', done: true },
-    ],
-    createdAt: NOW_ISO,
-    updatedAt: NOW_ISO,
-    revision: 1,
-  },
-  {
-    id: 'evt-today-2',
-    date: TODAY,
-    startTime: '16:00',
-    endTime: '17:15',
-    title: 'ブログ記事に今日の実験スクショをまとめる',
-    category: 'creative',
-    color: '#2667FF',
-    completed: false,
-    notes: 'リキッドグラス比較メモを書き上げる',
-    checklist: [
-      { id: 'c3', text: '勉強記録ブロックを記事に埋め込む', done: false },
-      { id: 'c4', text: 'タグを3つ付ける', done: false },
-    ],
-    createdAt: NOW_ISO,
-    updatedAt: NOW_ISO,
-    revision: 1,
-  },
-  {
-    id: 'evt-tomorrow-1',
-    date: offsetDateISO(NOW, 1),
-    startTime: '10:00',
-    endTime: '11:30',
-    title: '物理演習：波動・ドップラー効果',
-    category: 'study',
-    color: '#E99628',
-    completed: false,
-    notes: '図を描きながら理解を言語化',
-    checklist: [],
-    createdAt: NOW_ISO,
-    updatedAt: NOW_ISO,
-    revision: 1,
-  },
-  {
-    id: 'evt-plus2-1',
-    date: offsetDateISO(NOW, 2),
-    startTime: '19:30',
-    endTime: '20:30',
-    title: '散歩＆アイデア音声メモ整理',
-    category: 'rest',
-    color: '#2A9D8F',
-    completed: false,
-    notes: 'スマホPWAからサッと記録する',
-    checklist: [],
-    createdAt: NOW_ISO,
-    updatedAt: NOW_ISO,
     revision: 1,
   },
 ];

@@ -1,40 +1,37 @@
 import { describe, expect, it } from 'vitest';
 import { applyConflictResolution, mergeSnapshots } from '../sync/syncEngine';
-import { DEFAULT_THEME, SEED_EVENTS, SEED_POSTS, SEED_STUDY_LOGS, SEED_SUBJECTS } from '../data/seedData';
+import { DEFAULT_AUTHOR_PROFILE, DEFAULT_THEME, SEED_POSTS } from '../data/seedData';
 import type { SyncOutboxItem, SyncSnapshot } from '../types';
 
 function makeSnapshot(overrides: Partial<SyncSnapshot> = {}): SyncSnapshot {
   return {
-    version: 1,
+    version: 2,
     exportedAt: '2026-12-14T01:00:00.000Z',
     deviceId: 'dev-a',
-    posts: SEED_POSTS.map((p) => ({ ...p })),
-    events: SEED_EVENTS.map((e) => ({ ...e })),
-    studyLogs: SEED_STUDY_LOGS.map((l) => ({ ...l })),
-    subjects: SEED_SUBJECTS.map((s) => ({ ...s })),
-    theme: { ...DEFAULT_THEME },
+    posts: SEED_POSTS.map((p) => ({ ...p, updatedAt: '2026-12-14T00:00:00.000Z' })),
+    theme: { ...DEFAULT_THEME, updatedAt: '2026-12-14T00:00:00.000Z' },
+    profile: { ...DEFAULT_AUTHOR_PROFILE, updatedAt: '2026-12-14T00:00:00.000Z' },
     ...overrides,
   };
 }
 
 describe('syncEngine 3-way merge & conflict resolution', () => {
-  it('merges non-conflicting offline local edits and new remote items cleanly', () => {
+  it('merges offline local post edits and remote profile updates cleanly', () => {
     const lastSyncedAt = '2026-12-14T00:00:00.000Z';
     const local = makeSnapshot();
     local.posts.unshift({
       ...SEED_POSTS[0],
       id: 'post-local-new',
-      title: 'ローカル追加記事',
+      title: 'ローカル追加ポスト',
       updatedAt: '2026-12-14T02:00:00.000Z',
     });
 
     const remote = makeSnapshot({ deviceId: 'dev-b' });
-    remote.events.push({
-      ...SEED_EVENTS[0],
-      id: 'evt-remote-new',
-      title: 'クラウド側の予定',
+    remote.profile = {
+      ...remote.profile,
+      avatarFrame: 'squircle',
       updatedAt: '2026-12-14T02:05:00.000Z',
-    });
+    };
 
     const outbox: SyncOutboxItem[] = [
       {
@@ -52,10 +49,10 @@ describe('syncEngine 3-way merge & conflict resolution', () => {
     expect(res.pushedCount).toBeGreaterThanOrEqual(1);
     expect(res.pulledCount).toBeGreaterThanOrEqual(1);
     expect(res.merged.posts.some((p) => p.id === 'post-local-new')).toBe(true);
-    expect(res.merged.events.some((e) => e.id === 'evt-remote-new')).toBe(true);
+    expect(res.merged.profile.avatarFrame).toBe('squircle');
   });
 
-  it('detects true conflict when both devices edit same item and resolves local / remote / keep-both', () => {
+  it('detects true conflict when both devices edit same post and resolves local / remote / keep-both', () => {
     const lastSyncedAt = '2026-12-14T00:00:00.000Z';
     const targetId = SEED_POSTS[0].id;
 

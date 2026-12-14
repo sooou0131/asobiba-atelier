@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, type PanInfo } from 'framer-motion';
 import { X } from 'lucide-react';
 import { useApp } from '../../store/AppContext';
@@ -9,6 +10,7 @@ interface IOSSheetProps {
   onClose: () => void;
   title?: string;
   children: React.ReactNode;
+  footer?: React.ReactNode;
   maxWidth?: number;
 }
 
@@ -17,6 +19,7 @@ export const IOSSheet: React.FC<IOSSheetProps> = ({
   onClose,
   title,
   children,
+  footer,
   maxWidth = 760,
 }) => {
   const { registerSheetOpen } = useApp();
@@ -42,7 +45,7 @@ export const IOSSheet: React.FC<IOSSheetProps> = ({
     }
   };
 
-  return (
+  const sheetContent = (
     <AnimatePresence>
       {open && (
         <motion.div
@@ -70,15 +73,7 @@ export const IOSSheet: React.FC<IOSSheetProps> = ({
           >
             {isBottomSheet && <div className="ios-sheet-grabber" />}
 
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 12,
-                marginBottom: 14,
-              }}
-            >
+            <div className="ios-sheet-header">
               <h2 style={{ fontSize: '1.15rem', fontWeight: 900 }}>{title || ''}</h2>
               <button
                 type="button"
@@ -91,10 +86,13 @@ export const IOSSheet: React.FC<IOSSheetProps> = ({
               </button>
             </div>
 
-            {children}
+            <div className="ios-sheet-body">{children}</div>
+            {footer && <div className="ios-sheet-footer">{footer}</div>}
           </motion.div>
         </motion.div>
       )}
     </AnimatePresence>
   );
+
+  return typeof document !== 'undefined' ? createPortal(sheetContent, document.body) : sheetContent;
 };
